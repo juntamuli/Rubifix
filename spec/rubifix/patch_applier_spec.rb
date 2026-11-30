@@ -99,4 +99,45 @@ RSpec.describe Rubifix::PatchApplier do
     expect(git("branch", "--list", captured_branch).strip).to eq(captured_branch)
     expect(git("status", "--porcelain")).to eq("")
   end
+
+  it "runs baseline in a pristine HEAD worktree with the same runner and options as the patched run" do
+    # Dirty the original working tree with a failing spec that should not affect HEAD baseline
+    File.write(File.join(@repo_copy, "spec/dirty_spec.rb"), <<~RUBY)
+      # frozen_string_literal: true
+
+      RSpec.describe "Dirty" do
+        it "fails in dirty working tree" do
+          expect(1).to eq(2)
+        end
+      end
+    RUBY
+
+    runner = Rubifix::TestRunner.new(max_output_bytes: 4096)
+    runner_options = { timeout: 30 }
+
+    expect(runner).to receive(:run).with(
+      satisfy { |dir| Dir.exist?(dir) && File.realpath(dir) != File.realpath(@repo_copy) },
+      **runner_options
+    ).twice.and_call_original
+
+    applier = described_class.new(@repo_copy)
+    baseline_result = applier.run_baseline(test_runner: runner, **runner_options)
+
+    expect(baseline_result.passed?).to be(true)
+    expect(baseline_result.summary.examples).to eq(4)
+    expect(baseline_result.summary.failures).to eq(0)
+
+    findings = Rubifix::RepoScanner.new(@repo_copy).scan(rule)
+    edits = Rubifix::PatchGenerator.new.generate(rule, findings)
+
+    patched_result = nil
+    apply_result = applier.apply(edits) do |worktree_path|
+      patched_result = runner.run(worktree_path, **runner_options)
+    end
+
+    expect(patched_result.passed?).to be(true)
+    expect(patched_result.summary.examples).to eq(4)
+    expect(git("worktree", "list").lines.size).to eq(1)
+    expect(git("branch", "--list").lines.map { |b| b.delete("*").strip }).to match_array(["main", apply_result.branch])
+  end
 end
