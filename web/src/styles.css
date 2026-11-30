@@ -1471,6 +1471,245 @@ textarea.ice-input {
   color: rgba(153, 238, 255, 0.8);
 }
 
+/* Minimal Hero & Step-by-Step Wizard */
+.hero-minimal {
+  min-height: 78vh;
+  display: flex;
+  flex-direction: column;
+  padding: 24px 0 64px;
+}
+
+.hero-minimal-container {
+  width: 100%;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.hero-minimal-center {
+  max-width: 720px;
+  width: 100%;
+  margin: auto;
+  padding: 36px 0 12px;
+  text-align: center;
+}
+
+.hero-minimal-title {
+  margin: 0;
+  color: var(--ink-black);
+  font-size: clamp(4.2rem, 11vw, 7.6rem);
+  letter-spacing: -0.04em;
+  line-height: 0.86;
+}
+
+.hero-minimal-subtitle {
+  margin: 14px auto 28px;
+  max-width: 480px;
+  color: var(--teal-ink);
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.hero-minimal .hero-action-dock {
+  text-align: left;
+}
+
+/* Corner Health + Hidden LLM Settings Popover */
+.corner-settings-wrap {
+  position: relative;
+  z-index: 40;
+}
+
+.corner-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid #ffffff;
+  color: var(--night-abyss);
+  font-family: "Inter", sans-serif;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 10px 24px -12px rgba(4, 71, 84, 0.25);
+}
+
+.corner-gear {
+  opacity: 0.65;
+  font-size: 0.92rem;
+}
+
+.corner-popover {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 10px);
+  width: 290px;
+  background: #ffffff;
+  border: 1px solid #ffffff;
+  border-radius: 20px;
+  padding: 16px;
+  box-shadow: 0 22px 44px -14px rgba(4, 71, 84, 0.28);
+  text-align: left;
+}
+
+.corner-popover-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+  font-size: 0.9rem;
+}
+
+.corner-status-line {
+  margin: 0 0 12px;
+  font-size: 0.8rem;
+  color: var(--teal-ink);
+}
+
+.field-compact {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.field-compact:last-child {
+  margin-bottom: 0;
+}
+
+.field-compact label {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--teal-ink);
+}
+
+.ice-input-sm {
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 0.84rem;
+}
+
+/* Minimal 3-Step Wizard Card */
+.minimal-wizard-card {
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(12px);
+  border: 1px solid #ffffff;
+  border-radius: 26px;
+  padding: 20px 22px;
+  box-shadow: 0 22px 46px -16px rgba(4, 71, 84, 0.24);
+}
+
+.wizard-steps-indicator {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.wizard-step-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  border-radius: 999px;
+  padding: 5px 12px;
+  background: var(--ice-rail);
+  color: var(--teal-ink);
+  font-family: "Inter", sans-serif;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.wizard-step-pill:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.wizard-step-active {
+  background: var(--night-abyss);
+  color: var(--cyan-highlight);
+}
+
+.wizard-step-done {
+  background: var(--emerald-bg);
+  color: var(--emerald-fg);
+}
+
+.wizard-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.wizard-prompt {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--ink-black);
+}
+
+.wizard-inline-bar {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+@media (max-width: 600px) {
+  .wizard-inline-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+.wizard-main-input {
+  flex: 1;
+  padding: 13px 16px;
+  font-size: 0.96rem;
+}
+
+.wizard-context-chip {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  background: var(--ice-input);
+  border-radius: 12px;
+  padding: 8px 12px;
+  font-size: 0.84rem;
+  color: var(--teal-ink);
+}
+
+.wizard-summary-box {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 12px;
+  background: var(--ice-input);
+  border-radius: 14px;
+  padding: 12px 14px;
+  font-size: 0.85rem;
+}
+
+.summary-key {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--teal-accent);
+  margin-bottom: 2px;
+}
+
+.wizard-nav-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+
 /* Reduced Motion Fallback */
 @media (prefers-reduced-motion: reduce) {
   html {

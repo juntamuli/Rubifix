@@ -146,7 +146,9 @@ export default function App() {
   };
 
   const scrollToId = (id) => {
-    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setTimeout(() => {
+      document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 60);
   };
 
   const handleStartRun = async (event) => {
@@ -219,6 +221,7 @@ export default function App() {
       } else {
         sseCleanupRef.current?.();
       }
+      scrollToId("workbench");
     } catch (err) {
       setError(err);
     }
@@ -227,6 +230,8 @@ export default function App() {
   const activeRunError = activeRun?.error
     ? { code: activeRun.error.code, message: activeRun.error.message }
     : null;
+
+  const hasRunActivity = Boolean(activeRun || recentRuns.length > 0);
 
   return (
     <MotionConfig reducedMotion="user">
@@ -246,20 +251,24 @@ export default function App() {
           onDismissError={() => setError(null)}
         />
 
-        <PipelineTrack activePhase={activeRun?.phase} />
+        {hasRunActivity && (
+          <>
+            <PipelineTrack activePhase={activeRun?.phase} />
 
-        <WorkbenchSection
-          activeRun={activeRun}
-          recentRuns={recentRuns}
-          events={events}
-          reportText={reportText}
-          onSelectRun={handleSelectRecent}
-          onConfirmRules={handleConfirmRules}
-          onCancelRun={handleCancelRun}
-          busyAction={busyAction}
-        />
+            <WorkbenchSection
+              activeRun={activeRun}
+              recentRuns={recentRuns}
+              events={events}
+              reportText={reportText}
+              onSelectRun={handleSelectRecent}
+              onConfirmRules={handleConfirmRules}
+              onCancelRun={handleCancelRun}
+              busyAction={busyAction}
+            />
 
-        <CloudStatement />
+            <CloudStatement />
+          </>
+        )}
 
         <NightFooter onJumpForm={() => scrollToId("hero")} />
       </div>

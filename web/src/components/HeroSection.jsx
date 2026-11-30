@@ -1,34 +1,8 @@
 import React, { useRef } from "react";
 import { motion, useScroll, useTransform } from "motion/react";
 import ErrorBanner from "./ErrorBanner.jsx";
-import HealthBadge from "./HealthBadge.jsx";
+import HealthCorner from "./HealthCorner.jsx";
 import RunForm from "./RunForm.jsx";
-
-const TOP_MARQUEE_PILLS = [
-  "AST send / csend analysis",
-  "127.0.0.1 local-only binding",
-  "qwen2.5-coder:7b default",
-  "Isolated git worktrees",
-  "Baseline RSpec verification",
-  "High / Medium / Low confidence",
-  "AST send / csend analysis",
-  "127.0.0.1 local-only binding",
-  "qwen2.5-coder:7b default",
-  "Isolated git worktrees"
-];
-
-const BOTTOM_MARQUEE_PILLS = [
-  "Untrusted LLM JSON validation",
-  "3-attempt failure retry loop",
-  "Rule confirmation gate",
-  "MIGRATION_REPORT.md",
-  "migration.patch output",
-  "Zero main-branch mutations",
-  "Untrusted LLM JSON validation",
-  "3-attempt failure retry loop",
-  "Rule confirmation gate",
-  "MIGRATION_REPORT.md"
-];
 
 export default function HeroSection({
   health,
@@ -48,12 +22,10 @@ export default function HeroSection({
     offset: ["start start", "end start"]
   });
 
-  const cloudY = useTransform(scrollYProgress, [0, 1], [0, 70]);
-  const topTrackX = useTransform(scrollYProgress, [0, 1], [0, -140]);
-  const bottomTrackX = useTransform(scrollYProgress, [0, 1], [-120, 40]);
+  const cloudY = useTransform(scrollYProgress, [0, 1], [0, 60]);
 
   return (
-    <header id="hero" ref={heroRef} className="hero-section bg-sky-dots">
+    <header id="hero" ref={heroRef} className="hero-section hero-minimal bg-sky-dots">
       <motion.svg
         className="hero-cloud-bank"
         viewBox="0 0 1440 160"
@@ -77,68 +49,45 @@ export default function HeroSection({
       <div className="floating-cloud cloud-left" aria-hidden="true" />
       <div className="floating-cloud cloud-right" aria-hidden="true" />
 
-      <div className="hero-container">
+      <div className="hero-container hero-minimal-container">
         <div className="hero-top-row">
           <div className="brand-chip">
             <span className="brand-mark-pill">R</span>
-            <span>local ast + llm migration engine</span>
+            <span>rubifix</span>
           </div>
-          <HealthBadge
+
+          <HealthCorner
             health={health}
             loading={healthLoading}
             onRefresh={onRefreshHealth}
+            provider={form.provider}
+            model={form.model}
+            baseUrl={form.baseUrl}
+            onFieldChange={onFormChange}
           />
         </div>
 
         <motion.div
-          className="hero-title-cluster"
-          initial={{ opacity: 0, y: 18 }}
+          className="hero-minimal-center"
+          initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+          transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
         >
-          <h1 className="font-display hero-display-title">rubifix</h1>
-          <div className="speech-bubble">
-            <span className="bubble-kicker">changelog-driven ruby migrations</span>
-            <p>
-              Paste a local repo or <code>https://</code> git URL and a changelog. Confirm
-              extracted rules, watch live RSpec runs in an isolated worktree, and download verified
-              patches.
-            </p>
-            <span className="speech-tail" aria-hidden="true" />
+          <h1 className="font-display hero-minimal-title">rubifix</h1>
+          <p className="hero-minimal-subtitle">
+            Changelog-driven Ruby API migrations in an isolated git worktree.
+          </p>
+
+          <div className="hero-action-dock">
+            <ErrorBanner error={error} onDismiss={onDismissError} />
+            <RunForm
+              form={form}
+              onChange={onFormChange}
+              onSubmit={onSubmit}
+              submitting={submitting}
+              disabled={runDisabled}
+            />
           </div>
-        </motion.div>
-
-        <motion.div
-          className="hero-action-dock"
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
-        >
-          <ErrorBanner error={error} onDismiss={onDismissError} />
-          <RunForm
-            form={form}
-            onChange={onFormChange}
-            onSubmit={onSubmit}
-            submitting={submitting}
-            disabled={runDisabled}
-          />
-        </motion.div>
-      </div>
-
-      <div className="marquee-band" aria-hidden="true">
-        <motion.div className="marquee-track" style={{ x: topTrackX }}>
-          {TOP_MARQUEE_PILLS.map((label, idx) => (
-            <span key={`top-${idx}`} className="marquee-pill marquee-pill-light">
-              {label}
-            </span>
-          ))}
-        </motion.div>
-        <motion.div className="marquee-track" style={{ x: bottomTrackX }}>
-          {BOTTOM_MARQUEE_PILLS.map((label, idx) => (
-            <span key={`bot-${idx}`} className="marquee-pill marquee-pill-dark">
-              {label}
-            </span>
-          ))}
         </motion.div>
       </div>
     </header>
