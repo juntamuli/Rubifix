@@ -114,8 +114,35 @@ module Rubifix
         )
       end
 
-      if !@yes && @confirm && !@confirm.call(parse_result)
-        raise AbortedError, "Migration aborted before scanning."
+      if !@yes && @confirm
+        emit(
+          :confirmation_required,
+          rules: rules,
+          warnings: parse_result.warnings,
+          unsupported: parse_result.unsupported
+        )
+        decision = @confirm.call(parse_result)
+        raise AbortedError, "Migration aborted before scanning." unless decision
+
+        if decision.is_a?(Array)
+          rules = decision
+          parse_result = ChangelogParser::ParseResult.new(
+            rules: rules,
+            warnings: parse_result.warnings,
+            unsupported: parse_result.unsupported
+          )
+          emit(:rules_confirmed, rules: rules)
+
+          if rules.empty?
+            return finish_with_report(
+              status: parse_result.unsupported.any? ? "NEEDS REVIEW" : "NO CHANGES NEEDED",
+              parse_result: parse_result,
+              scan_data: empty_scan_data
+            )
+          end
+        else
+          emit(:rules_confirmed, rules: rules)
+        end
       end
 
       scan_data = run_scan(scanner, rules)

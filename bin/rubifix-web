@@ -1,0 +1,57 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "optparse"
+
+port = 4567
+api_only = false
+
+parser = OptionParser.new do |opts|
+  opts.banner = "Usage: bin/rubifix-web [options]"
+  opts.on("--port PORT", Integer, "Port to bind on 127.0.0.1 (default: 4567)") do |value|
+    port = value
+  end
+  opts.on("--api-only", "Start JSON API without requiring web/dist (for Vite dev proxy)") do
+    api_only = true
+  end
+end
+
+begin
+  parser.parse!(ARGV)
+rescue OptionParser::InvalidOption, OptionParser::InvalidArgument, OptionParser::MissingArgument => e
+  warn "Error: #{e.message}"
+  exit(1)
+end
+
+if port <= 0 || port > 65_535
+  warn "Error: --port must be between 1 and 65535"
+  exit(1)
+end
+
+root_dir = File.expand_path("..", __dir__)
+dist_dir = File.join(root_dir, "web", "dist")
+index_html = File.join(dist_dir, "index.html")
+
+if !api_only && !File.file?(index_html)
+  warn "web/dist is missing. Run `cd web && npm install && npm run build` first."
+  exit(1)
+end
+
+require_relative "../lib/rubifix/web"
+require "puma"
+require "puma/configuration"
+require "puma/launcher"
+
+Rubifix::Web::App.set :server_port, port
+Rubifix::Web::App.set :dist_dir, dist_dir
+Rubifix::Web::App.set :serve_static, !api_only
+Rubifix::Web::App.set :run_manager, Rubifix::Web::RunManager.new
+Rubifix::Web::App.set :health_checker, Rubifix::Web::HealthChecker.new
+
+puma_config = Puma::Configuration.new do |user_config|
+  user_config.bind "tcp://127.0.0.1:#{port}"
+  user_config.threads 1, 8
+  user_config.app Rubifix::Web::App
+end
+
+Puma::Launcher.new(puma_config).run
