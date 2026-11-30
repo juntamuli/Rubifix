@@ -14,12 +14,22 @@ module Rubifix
         "BASELINE FAILED",
         "NEEDS REVIEW",
         "NO CHANGES NEEDED",
-        "DRY RUN"
+        "DRY RUN",
+        "CANCELLED"
       ].freeze
 
       attr_reader :id, :repo, :provider, :model, :dry_run, :started_at
 
-      def initialize(id:, repo:, resolved_repo_path:, provider:, model:, dry_run:, output_dir:)
+      def initialize(
+        id:,
+        repo:,
+        resolved_repo_path:,
+        provider:,
+        model:,
+        dry_run:,
+        output_dir:,
+        confirmation_timeout: 600
+      )
         @id = id
         @repo = repo
         @resolved_repo_path = resolved_repo_path
@@ -27,6 +37,7 @@ module Rubifix
         @model = model
         @dry_run = dry_run
         @output_dir = output_dir
+        @confirmation_timeout = confirmation_timeout
         @started_at = Time.now.utc.iso8601
         @finished_at = nil
         @status = "RUNNING"
@@ -43,9 +54,11 @@ module Rubifix
 
         @mutex = Mutex.new
         @cv = ConditionVariable.new
+        @finished_cv = ConditionVariable.new
         @confirm_decision_ready = false
         @approved_rules = nil
-        @aborted = false
+        @cancel_requested = false
+        @cancel_reason = nil
 
         @event_seq = 0
         @event_history = []
@@ -111,8 +124,19 @@ module Rubifix
 
       def await_confirmation(_parse_result)
         @mutex.synchronize do
-          @cv.wait(@mutex) until @confirm_decision_ready || @aborted
-          return false if @aborted
+          deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + @confirmation_timeout
+          until @confirm_decision_ready || @cancel_requested
+            remaining = deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC)
+            if remaining <= 0
+              @cancel_requested = true
+              @cancel_reason = "Rule confirmation timed out after #{@confirmation_timeout}s"
+              break
+            end
+
+            @cv.wait(@mutex, remaining)
+          end
+
+          return false if @cancel_requested
 
           @approved_rules
         end
@@ -124,6 +148,10 @@ module Rubifix
         end
 
         @mutex.synchronize do
+          if @cancel_requested || TERMINAL_STATUSES.include?(@status)
+            raise ApiError.new("bad_request", "Run #{@id} is no longer active (status: #{@status})", http_status: 409)
+          end
+
           unless @status == "AWAITING CONFIRMATION"
             raise ApiError.new(
               "bad_request",
@@ -151,10 +179,36 @@ module Rubifix
         end
       end
 
-      def abort_confirmation!
+      def request_cancel!(reason: "Cancelled by user")
         @mutex.synchronize do
-          @aborted = true
+          if TERMINAL_STATUSES.include?(@status)
+            raise ApiError.new(
+              "bad_request",
+              "Run #{@id} has already finished (status: #{@status})",
+              http_status: 409
+            )
+          end
+
+          @cancel_requested = true
+          @cancel_reason ||= reason
           @cv.broadcast
+        end
+      end
+
+      def cancel_requested?
+        @mutex.synchronize { @cancel_requested }
+      end
+
+      def wait_until_finished(timeout: 15)
+        @mutex.synchronize do
+          deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
+          until TERMINAL_STATUSES.include?(@status)
+            remaining = deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC)
+            break if remaining <= 0
+
+            @finished_cv.wait(@mutex, remaining)
+          end
+          TERMINAL_STATUSES.include?(@status)
         end
       end
 
@@ -185,6 +239,31 @@ module Rubifix
             }
           )
           close_streams_locked
+          @finished_cv.broadcast
+        end
+      end
+
+      def finish_cancelled!
+        @mutex.synchronize do
+          return if TERMINAL_STATUSES.include?(@status)
+
+          @status = "CANCELLED"
+          @phase = "done"
+          @finished_at = Time.now.utc.iso8601
+          if @cancel_reason && !@warnings.include?(@cancel_reason)
+            @warnings << @cancel_reason
+          end
+          @result_paths = @result_paths.merge(patch_path: nil, patch_available: false, branch: nil)
+
+          broadcast_locked(
+            "run_finished",
+            {
+              status: "CANCELLED",
+              reason: @cancel_reason
+            }
+          )
+          close_streams_locked
+          @finished_cv.broadcast
         end
       end
 
@@ -196,6 +275,7 @@ module Rubifix
           @error = { code: code, message: message }
           broadcast_locked("run_failed", { status: "FAILED", error: @error })
           close_streams_locked
+          @finished_cv.broadcast
         end
       end
 

@@ -8,18 +8,22 @@ module Rubifix
   module Web
     # Coordinates single-run locking, background Pipeline execution, and session run history.
     class RunManager
+      CONFIRMATION_TIMEOUT_SECONDS = 600
+
       def initialize(
         repo_resolver: RepoResolver.new,
         health_checker: HealthChecker.new,
         llm_client_factory: nil,
         skip_health_check: false,
-        pipeline_runner: nil
+        pipeline_runner: nil,
+        confirmation_timeout: CONFIRMATION_TIMEOUT_SECONDS
       )
         @repo_resolver = repo_resolver
         @health_checker = health_checker
         @llm_client_factory = llm_client_factory
         @skip_health_check = skip_health_check
         @pipeline_runner = pipeline_runner || ->(**kwargs) { Pipeline.run(**kwargs) }
+        @confirmation_timeout = confirmation_timeout
 
         @mutex = Mutex.new
         @runs = {}
@@ -72,7 +76,8 @@ module Rubifix
               provider: opts[:provider],
               model: opts[:model],
               dry_run: opts[:dry_run],
-              output_dir: output_dir
+              output_dir: output_dir,
+              confirmation_timeout: @confirmation_timeout
             )
             @runs[run_id] = record
             @active_run_id = run_id
@@ -93,6 +98,13 @@ module Rubifix
       def confirm_rules!(id, approved_rule_ids)
         run = find_run!(id)
         run.confirm_rules!(approved_rule_ids)
+        run
+      end
+
+      def cancel_run!(id)
+        run = find_run!(id)
+        run.request_cancel!
+        run.wait_until_finished(timeout: 15)
         run
       end
 
@@ -193,6 +205,7 @@ module Rubifix
 
       def spawn_pipeline_thread(record, resolved_repo, changelog_path, changelog_dir, output_dir, opts)
         Thread.new do
+          cancel_check = -> { record.cancel_requested? }
           pipeline_kwargs = {
             repo: resolved_repo.path,
             changelog: changelog_path,
@@ -203,6 +216,8 @@ module Rubifix
             allow_dirty: opts[:allow_dirty],
             yes: false,
             output_dir: output_dir,
+            test_runner: TestRunner.new(cancel_check: cancel_check),
+            cancel_check: cancel_check,
             confirm: ->(parse_result) { record.await_confirmation(parse_result) },
             on_event: ->(event) { record.handle_pipeline_event(event) }
           }
@@ -216,8 +231,21 @@ module Rubifix
           end
 
           result = @pipeline_runner.call(**pipeline_kwargs)
-          record.finish_from_result(result)
+          release_active_slot(record.id)
+          if record.cancel_requested?
+            record.finish_cancelled!
+          else
+            record.finish_from_result(result)
+          end
+        rescue Pipeline::CancelledError, Pipeline::AbortedError => e
+          release_active_slot(record.id)
+          if record.cancel_requested?
+            record.finish_cancelled!
+          else
+            record.fail_with("run_failed", e.message)
+          end
         rescue StandardError => e
+          release_active_slot(record.id)
           code, http_error = map_pipeline_exception(e)
           record.fail_with(code, http_error)
         ensure

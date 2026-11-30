@@ -25,6 +25,8 @@ module Rubifix
 
       before do
         validate_host_header!
+        validate_origin_header!
+        validate_post_content_type! if request.post?
       end
 
       get "/api/health" do
@@ -68,6 +70,11 @@ module Rubifix
             approved_rule_ids: payload["approved_rule_ids"]
           }
         )
+      end
+
+      post "/api/runs/:id/cancel" do
+        run = run_manager.cancel_run!(params["id"])
+        json_response(200, { id: run.id, status: run.detail_hash[:status] })
       end
 
       get "/api/runs/:id/events" do
@@ -182,6 +189,32 @@ module Rubifix
             403,
             "forbidden_host",
             "Rejected Host header #{host.inspect}; expected 127.0.0.1:#{port} or localhost:#{port}"
+          )
+        end
+
+        def validate_origin_header!
+          origin = request.env["HTTP_ORIGIN"]
+          return if origin.nil? || origin.empty?
+
+          port = settings.server_port.to_i
+          allowed = ["http://127.0.0.1:#{port}", "http://localhost:#{port}"]
+          return if allowed.include?(origin.strip.downcase)
+
+          halt_json(
+            403,
+            "forbidden_origin",
+            "Rejected Origin header #{origin.inspect}; expected http://127.0.0.1:#{port} or http://localhost:#{port}"
+          )
+        end
+
+        def validate_post_content_type!
+          media_type = request.media_type.to_s.downcase
+          return if media_type == "application/json"
+
+          halt_json(
+            415,
+            "unsupported_media_type",
+            "Content-Type must be application/json (got #{request.content_type.inspect})"
           )
         end
 

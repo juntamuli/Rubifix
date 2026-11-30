@@ -31,8 +31,11 @@ module Rubifix
       :timed_out?
     )
 
-    def initialize(max_output_bytes: DEFAULT_MAX_OUTPUT_BYTES)
+    CANCEL_POLL_INTERVAL = 0.15
+
+    def initialize(max_output_bytes: DEFAULT_MAX_OUTPUT_BYTES, cancel_check: nil)
       @max_output_bytes = max_output_bytes
+      @cancel_check = cancel_check
     end
 
     def run_baseline(repo_path, timeout: DEFAULT_TIMEOUT, command: DEFAULT_COMMAND, max_output_bytes: @max_output_bytes)
@@ -105,13 +108,7 @@ module Rubifix
           out_thread = start_reader(stdout, out_buf)
           err_thread = start_reader(stderr, err_buf)
 
-          if wait_thr.join(timeout)
-            status = wait_thr.value
-          else
-            timed_out = true
-            terminate_process_group(wait_thr)
-            status = wait_thr.value
-          end
+          status, timed_out = await_process(wait_thr, timeout)
 
           await_reader(out_thread)
           await_reader(err_thread)
@@ -122,6 +119,34 @@ module Rubifix
       end
 
       [normalize_utf8(out_buf), normalize_utf8(err_buf), status, timed_out]
+    end
+
+    def await_process(wait_thr, timeout)
+      unless @cancel_check
+        if wait_thr.join(timeout)
+          return [wait_thr.value, false]
+        end
+
+        terminate_process_group(wait_thr)
+        return [wait_thr.value, true]
+      end
+
+      deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + timeout
+      loop do
+        if @cancel_check.call
+          terminate_process_group(wait_thr)
+          return [wait_thr.value, false]
+        end
+
+        remaining = deadline - Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        if remaining <= 0
+          terminate_process_group(wait_thr)
+          return [wait_thr.value, true]
+        end
+
+        slice = [remaining, CANCEL_POLL_INTERVAL].min
+        return [wait_thr.value, false] if wait_thr.join(slice)
+      end
     end
 
     def start_reader(io, buffer)

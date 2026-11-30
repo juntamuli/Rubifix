@@ -8,6 +8,7 @@ module Rubifix
   class Pipeline
     class Error < StandardError; end
     class AbortedError < Error; end
+    class CancelledError < Error; end
 
     Event = Data.define(:type, :data)
     Attempt = Data.define(:number, :what_changed, :status, :applied, :test_result, :error)
@@ -50,6 +51,7 @@ module Rubifix
       output_dir: nil,
       runner_options: {},
       on_event: nil,
+      cancel_check: nil,
       rules: nil,
       llm_client: nil,
       changelog_parser: nil,
@@ -70,6 +72,7 @@ module Rubifix
       @output_dir = output_dir || ReportBuilder.default_output_dir
       @runner_options = runner_options
       @on_event = on_event
+      @cancel_check = cancel_check
       @explicit_rules = rules
       @llm_client = llm_client
       @changelog_parser = changelog_parser
@@ -84,7 +87,9 @@ module Rubifix
       scanner = RepoScanner.new(@repo, allow_dirty: @allow_dirty)
       scanner.validate_clean_working_tree!
 
+      check_cancelled!
       parse_result = extract_rules
+      check_cancelled!
       rules = parse_result.rules
       @patch_generator ||= PatchGenerator.new(llm_client: resolved_llm_client)
 
@@ -122,6 +127,7 @@ module Rubifix
           unsupported: parse_result.unsupported
         )
         decision = @confirm.call(parse_result)
+        check_cancelled!
         raise AbortedError, "Migration aborted before scanning." unless decision
 
         if decision.is_a?(Array)
@@ -145,13 +151,16 @@ module Rubifix
         end
       end
 
+      check_cancelled!
       scan_data = run_scan(scanner, rules)
       if @dry_run
         return finish_with_report(status: "DRY RUN", parse_result: parse_result, scan_data: scan_data)
       end
 
+      check_cancelled!
       applier = PatchApplier.new(@repo, patch_generator: @patch_generator)
       baseline_result = run_baseline(applier)
+      check_cancelled!
 
       unless baseline_result.passed?
         return finish_with_report(
@@ -171,7 +180,9 @@ module Rubifix
         )
       end
 
+      check_cancelled!
       edits, rejected, rules_by_finding = generate_edits(scan_data[:findings_by_rule])
+      check_cancelled!
       merged_review_data = merge_rejected_into_review(scan_data, rejected)
 
       if edits.empty?
@@ -312,6 +323,7 @@ module Rubifix
         last_validation_feedback = nil
 
         (1..FailureAnalyzer::MAX_ATTEMPTS).each do |attempt_num|
+          check_cancelled!
           if attempt_num > 1
             emit(:revision_requested, attempt: attempt_num, implicated_edits: last_implicated_edits)
             revision = analyzer.revise_edits(
@@ -322,6 +334,7 @@ module Rubifix
               previous_patch_signatures: seen_signatures,
               validation_feedback: last_validation_feedback
             )
+            check_cancelled!
 
             if revision.duplicate?
               reason = revision.changed_descriptions.join("; ")
@@ -358,6 +371,7 @@ module Rubifix
           )
           emit(:tests_started, worktree_path: session.worktree_path, branch: session.branch)
           final_test_result = @test_runner.run(session.worktree_path, **@runner_options)
+          check_cancelled!
           emit(:tests_finished, result: final_test_result)
 
           if final_test_result.timed_out?
@@ -367,6 +381,7 @@ module Rubifix
           end
 
           if attempt_passed?(baseline_result, final_test_result)
+            check_cancelled!
             session.commit!(applied_files)
             attempts << record_attempt(attempt_num, what_changed, :passed, true, final_test_result, nil)
             final_status = "SUCCESS"
@@ -529,6 +544,10 @@ module Rubifix
         test_result: test_result,
         attempts: attempts
       )
+    end
+
+    def check_cancelled!
+      raise CancelledError, "Migration run was cancelled." if @cancel_check&.call
     end
 
     def emit(type, **data)
