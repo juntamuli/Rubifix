@@ -231,8 +231,6 @@ export default function App() {
     ? { code: activeRun.error.code, message: activeRun.error.message }
     : null;
 
-  const hasRunActivity = Boolean(activeRun || recentRuns.length > 0);
-
   return (
     <MotionConfig reducedMotion="user">
       <div className="sky-app-shell">
@@ -255,20 +253,34 @@ export default function App() {
 
         <PipelineTrack activePhase={activeRun?.phase} />
 
-        {hasRunActivity && (
-          <WorkbenchSection
-            activeRun={activeRun}
-            recentRuns={recentRuns}
-            events={events}
-            reportText={reportText}
-            onSelectRun={handleSelectRecent}
-            onConfirmRules={handleConfirmRules}
-            onCancelRun={handleCancelRun}
-            busyAction={busyAction}
-          />
-        )}
+        <WorkbenchSection
+          activeRun={activeRun}
+          recentRuns={recentRuns}
+          events={events}
+          reportText={reportText}
+          onSelectRun={handleSelectRecent}
+          onConfirmRules={handleConfirmRules}
+          onCancelRun={handleCancelRun}
+          busyAction={busyAction}
+          onJumpForm={() => scrollToId("hero")}
+        />
 
-        <CloudStatement />
+        <CloudStatement
+          kicker={activeRun ? activeRun.status : "Local worktree ready"}
+          nextAction={
+            activeRun?.status === "AWAITING CONFIRMATION"
+              ? "Confirm the extracted rules"
+              : activeRun
+                ? "Inspect the live migration"
+                : "Paste a repo and a changelog"
+          }
+          actionLabel={
+            activeRun?.status === "AWAITING CONFIRMATION"
+              ? "Confirm Extracted Rules"
+              : "Start a Migration"
+          }
+          onAction={() => scrollToId(activeRun ? "workbench" : "hero")}
+        />
 
         <NightFooter onJumpForm={() => scrollToId("hero")} />
       </div>

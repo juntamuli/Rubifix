@@ -21,12 +21,57 @@ function AnimatedCount({ value }) {
   return <strong className="kpi-value tabular-nums">{display}</strong>;
 }
 
-const TABS = [
-  { id: "edits", label: "Patched Changes" },
-  { id: "review", label: "Needs Review" },
-  { id: "report", label: "Report" },
-  { id: "timeline", label: "Timeline & SSE" }
+const FILTERS = [
+  { id: "all", label: "All", tab: null },
+  { id: "review", label: "Needs Review", tab: "review" },
+  { id: "queued", label: "Queued", tab: "timeline" },
+  { id: "patched", label: "Patched", tab: "edits" },
+  { id: "verified", label: "Verified", tab: "report" }
 ];
+
+const PATTERNS = [
+  {
+    eyebrow: "rename · high confidence",
+    title: "Call-site Rename",
+    body: "Replaces a renamed method when the changelog rule is a supported rename and the receiver scores high.",
+    action: "Start a migration",
+    target: "hero"
+  },
+  {
+    eyebrow: "removed · manual review",
+    title: "Removed Call Review",
+    body: "Flags deleted methods for a person instead of guessing a replacement the suite might still miss.",
+    action: "Open the queue",
+    target: "queue"
+  },
+  {
+    eyebrow: "worktree · isolated branch",
+    title: "Patch, Test, Retry",
+    body: "Applies the edit on a rubifix branch and reruns RSpec up to three times. Main stays untouched.",
+    action: "Read the safety line",
+    target: "guarantees"
+  }
+];
+
+function repoLabel(repo) {
+  if (!repo) return "Migration";
+  const parts = String(repo).replace(/\/+$/, "").split("/");
+  return parts[parts.length - 1] || repo;
+}
+
+function displayStatus(status) {
+  if (status === "RUNNING" || status === "AWAITING CONFIRMATION") return "Queued";
+  if (status === "SUCCESS" || status === "DRY RUN") return "Patched";
+  if (status === "NO CHANGES NEEDED") return "Verified";
+  if (status === "NEEDS REVIEW") return "Needs Review";
+  return status || "Idle";
+}
+
+function riskClass(status) {
+  if (status === "NEEDS REVIEW" || status === "FAILED" || status === "BASELINE FAILED") return "risk-high";
+  if (status === "SUCCESS" || status === "DRY RUN" || status === "NO CHANGES NEEDED") return "risk-ok";
+  return "risk-mid";
+}
 
 function formatEventSummary(ev) {
   const d = ev.data || {};
@@ -78,9 +123,11 @@ export default function WorkbenchSection({
   onSelectRun,
   onConfirmRules,
   onCancelRun,
-  busyAction
+  busyAction,
+  onJumpForm
 }) {
   const [activeTab, setActiveTab] = useState("edits");
+  const [queueFilter, setQueueFilter] = useState("all");
   const [filterText, setFilterText] = useState("");
   const [selectedRuleIds, setSelectedRuleIds] = useState([]);
   const [selectedItemIdx, setSelectedItemIdx] = useState(0);
@@ -112,6 +159,22 @@ export default function WorkbenchSection({
   const attempts = activeRun?.attempts || [];
 
   const query = filterText.trim().toLowerCase();
+  const filteredRuns = useMemo(() => {
+    return recentRuns.filter((run) => {
+      if (queueFilter === "review") return run.status === "NEEDS REVIEW";
+      if (queueFilter === "queued") return isActiveStatus(run.status);
+      if (queueFilter === "patched") return run.status === "SUCCESS" || run.status === "DRY RUN";
+      if (queueFilter === "verified") return run.status === "SUCCESS" || run.status === "NO CHANGES NEEDED";
+      return true;
+    }).filter((run) => {
+      if (!query) return true;
+      return (
+        run.repo?.toLowerCase().includes(query) ||
+        run.id?.toLowerCase().includes(query) ||
+        run.status?.toLowerCase().includes(query)
+      );
+    });
+  }, [recentRuns, queueFilter, query]);
   const filteredEdits = useMemo(() => {
     if (!query) return appliedEdits;
     return appliedEdits.filter(
@@ -146,58 +209,94 @@ export default function WorkbenchSection({
 
   const selectedEdit = filteredEdits[selectedItemIdx] || filteredEdits[0] || null;
   const selectedReview = filteredReviews[selectedItemIdx] || filteredReviews[0] || null;
+  const findingTotal =
+    summary.total_findings || appliedEdits.length + reviewItems.length;
+  const breakage =
+    findingTotal > 0 ? Math.min(100, Math.round((reviewItems.length / findingTotal) * 100)) : 0;
+  const activeCount = recentRuns.filter((run) => isActiveStatus(run.status)).length;
 
   return (
     <section id="workbench" className="workbench-section bg-sky-dots">
       <div className="section-inner">
         <div className="workbench-heading-row">
-          <div>
-            <span className="eyebrow-tag">interactive workbench</span>
-            <h2 className="font-display section-title-lower">live migration inspector</h2>
-          </div>
-
-          {activeRun && (
-            <div className="workbench-status-controls">
-              <span
-                className={`status-badge tone-${statusTone}`}
-                data-status-tone={statusTone}
-              >
+          <h2 className="font-display wb-display">
+            migration
+            <br />
+            workbench
+          </h2>
+          <div className="workbench-status-controls">
+            {activeRun && (
+              <span className={`status-badge tone-${statusTone}`} data-status-tone={statusTone}>
                 {activeRun.status}
               </span>
-              {isRunningOrAwaiting && (
-                <motion.button
-                  type="button"
-                  className="btn-cancel-pill"
-                  onClick={onCancelRun}
-                  disabled={busyAction}
-                  whileHover={{ y: -2 }}
-                  whileTap={{ scale: 0.97 }}
-                >
-                  {busyAction ? "Cancelling..." : "Cancel Run"}
-                </motion.button>
-              )}
-            </div>
-          )}
+            )}
+            {isRunningOrAwaiting && (
+              <button
+                type="button"
+                className="btn-cancel-pill"
+                onClick={onCancelRun}
+                disabled={busyAction}
+              >
+                {busyAction ? "Cancelling..." : "Cancel Run"}
+              </button>
+            )}
+            <button type="button" className="queue-migration-btn" onClick={onJumpForm}>
+              + Queue Migration
+            </button>
+          </div>
         </div>
 
-        {/* 4-column KPI strip */}
-        <div className="kpi-strip">
-          <div className="kpi-cell">
-            <span className="kpi-label">Files Scanned</span>
-            <AnimatedCount value={summary.scanned_files ?? 0} />
-          </div>
-          <div className="kpi-cell">
-            <span className="kpi-label">Total Findings</span>
-            <AnimatedCount value={summary.total_findings ?? 0} />
-          </div>
-          <div className="kpi-cell">
-            <span className="kpi-label">Patched Changes</span>
+        <div className="kpi-grid">
+          <article className="kpi-card">
+            <span className="kpi-label">Active Migrations</span>
+            <AnimatedCount value={activeCount || recentRuns.length} />
+            <span className="kpi-sub">Session runs on this machine</span>
+          </article>
+          <article className="kpi-card kpi-card-good">
+            <span className="kpi-label">Patched &amp; Verified</span>
             <AnimatedCount value={appliedEdits.length} />
-          </div>
-          <div className="kpi-cell">
+            <span className="kpi-sub">Verified AST edits</span>
+          </article>
+          <article className="kpi-card">
             <span className="kpi-label">Needs Review</span>
-            <AnimatedCount value={reviewItems.length} />
-          </div>
+            <strong className="kpi-value kpi-value-alert tabular-nums">{reviewItems.length}</strong>
+            <span className="kpi-sub">Manual call sites</span>
+          </article>
+          <article className="kpi-card">
+            <span className="kpi-label">Breakage Index</span>
+            <span className="kpi-value tabular-nums">
+              {breakage}
+              <span className="kpi-denom"> / 100</span>
+            </span>
+            <span className="kpi-sub">
+              {findingTotal > 0 ? `${summary.scanned_files ?? 0} files scanned` : "No findings yet"}
+            </span>
+          </article>
+        </div>
+
+        <div className="pattern-grid">
+          {PATTERNS.map((pattern) => (
+            <article key={pattern.title} className="pattern-card">
+              <div className="pattern-top">
+                <span>{pattern.eyebrow}</span>
+                <span className="pattern-mark" aria-hidden="true" />
+              </div>
+              <h3>{pattern.title}</h3>
+              <p>{pattern.body}</p>
+              <button
+                type="button"
+                className="pattern-link"
+                onClick={() =>
+                  document.getElementById(pattern.target)?.scrollIntoView({
+                    behavior: "smooth",
+                    block: "start"
+                  })
+                }
+              >
+                {pattern.action}
+              </button>
+            </article>
+          ))}
         </div>
 
         {/* Rule Confirmation Gate */}
@@ -332,229 +431,199 @@ export default function WorkbenchSection({
           </div>
         )}
 
-        {/* Filter bar + sliding layoutId tab rail */}
-        <div className="floating-card workbench-shell">
-          <div className="workbench-toolbar">
-            <div className="tab-rail" role="tablist" aria-label="Workbench views">
-              {TABS.map((tab) => {
-                const isSelected = activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={isSelected}
-                    className={`tab-pill-btn ${isSelected ? "tab-pill-selected" : ""}`}
-                    onClick={() => {
-                      setActiveTab(tab.id);
-                      setSelectedItemIdx(0);
-                    }}
-                  >
-                    {isSelected && (
-                      <motion.span
-                        layoutId="workbench-tab-pill"
-                        className="tab-pill-bg"
-                        transition={{ type: "spring", stiffness: 360, damping: 30 }}
-                      />
-                    )}
-                    <span className="tab-pill-label">{tab.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="toolbar-right">
-              <input
-                type="search"
-                className="ice-input filter-input"
-                placeholder="Filter file, call site, or reason..."
-                value={filterText}
-                onChange={(e) => {
-                  setFilterText(e.target.value);
-                  setSelectedItemIdx(0);
-                }}
-              />
-              {paths.patch_available && activeRun && (
-                <a
-                  className="btn-night-cta btn-sm"
-                  href={patchDownloadUrl(activeRun.id)}
-                  download="migration.patch"
+        <div className="wb-filterbar">
+          <label className="wb-search">
+            <span className="pill-search-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                <circle cx="11" cy="11" r="7" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+            </span>
+            <input
+              type="search"
+              placeholder="Filter by run, repo, file, or call site..."
+              value={filterText}
+              onChange={(e) => {
+                setFilterText(e.target.value);
+                setSelectedItemIdx(0);
+              }}
+              aria-label="Filter migrations"
+            />
+          </label>
+          <div className="wb-filter-pills" role="tablist" aria-label="Migration filters">
+            {FILTERS.map((filter) => {
+              const selected = queueFilter === filter.id;
+              return (
+                <button
+                  key={filter.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  className={`wb-filter-pill ${selected ? "wb-filter-pill-on" : ""}`}
+                  onClick={() => {
+                    setQueueFilter(filter.id);
+                    if (filter.tab) setActiveTab(filter.tab);
+                    setSelectedItemIdx(0);
+                  }}
                 >
-                  Download patch
-                </a>
-              )}
-              {paths.report_available && activeRun && (
-                <a
-                  className="btn-ice-secondary btn-sm"
-                  href={reportDownloadUrl(activeRun.id)}
-                  download="MIGRATION_REPORT.md"
-                >
-                  Download report
-                </a>
-              )}
-            </div>
+                  {filter.label}
+                </button>
+              );
+            })}
           </div>
+        </div>
 
-          <div className="workbench-grid">
-            {/* Left 6 columns: interactive items + recent session runs */}
-            <div className="workbench-left">
-              {activeTab === "edits" && (
-                <div className="list-block">
-                  <div className="list-block-head">
-                    <h3>Patched Changes ({filteredEdits.length})</h3>
-                    <span className="muted-teal">Select an edit to inspect</span>
-                  </div>
-                  {filteredEdits.length === 0 ? (
-                    <p className="empty-hint">
-                      {activeRun
-                        ? "No applied edits for this run."
-                        : "Start a migration run above to inspect patched changes."}
-                    </p>
-                  ) : (
-                    <ul className="selectable-list">
-                      {filteredEdits.map((edit, idx) => (
-                        <li key={`${edit.file}-${edit.line}-${idx}`}>
-                          <button
-                            type="button"
-                            className={`list-row-btn ${idx === selectedItemIdx ? "row-selected" : ""}`}
-                            onClick={() => setSelectedItemIdx(idx)}
-                          >
-                            <div className="row-top">
-                              <code>
+        <div className="workbench-grid">
+            <div className="panel-card workbench-left" id="queue">
+              <div className="queue-head">
+                <h3>Migration Queue ({filteredRuns.length})</h3>
+                <span>Select a job to inspect the AST diff</span>
+              </div>
+              {filteredRuns.length === 0 ? (
+                <p className="empty-hint">No migrations in this filter yet.</p>
+              ) : (
+                <ul className="queue-list">
+                  {filteredRuns.map((run) => {
+                    const selected = run.id === activeRun?.id;
+                    return (
+                      <li key={run.id}>
+                        <button
+                          type="button"
+                          className={`queue-row ${selected ? "queue-row-on" : ""}`}
+                          onClick={() => onSelectRun(run.id)}
+                        >
+                          <div className="queue-main">
+                            <div className="queue-title-line">
+                              <span className="queue-id tabular-nums">{run.id.slice(0, 8)}</span>
+                              <span className="queue-name">{repoLabel(run.repo)}</span>
+                              <span className={`queue-status ${riskClass(run.status)}`}>
+                                {displayStatus(run.status)}
+                              </span>
+                            </div>
+                            <div className="queue-meta" title={run.repo}>
+                              {run.repo}
+                            </div>
+                          </div>
+                          <div className="queue-side">
+                            <span className="queue-est-label">Started</span>
+                            <span className="queue-est tabular-nums">
+                              {new Date(run.started_at).toLocaleTimeString([], {
+                                hour: "numeric",
+                                minute: "2-digit"
+                              })}
+                            </span>
+                            <span className={`queue-risk ${riskClass(run.status)}`}>
+                              {run.status === "NEEDS REVIEW" || run.status === "FAILED"
+                                ? "Breaking"
+                                : "Low"}
+                            </span>
+                          </div>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+
+              {activeTab === "edits" && filteredEdits.length > 0 && (
+                <div className="queue-sublist">
+                  <h4>Patched changes</h4>
+                  <ul className="queue-list">
+                    {filteredEdits.map((edit, idx) => (
+                      <li key={`${edit.file}-${edit.line}-${idx}`}>
+                        <button
+                          type="button"
+                          className={`queue-row ${idx === selectedItemIdx ? "queue-row-on" : ""}`}
+                          onClick={() => setSelectedItemIdx(idx)}
+                        >
+                          <div className="queue-main">
+                            <div className="queue-title-line">
+                              <span className="queue-name">
                                 {edit.file}:{edit.line || "?"}
-                              </code>
-                              <span
-                                className={`status-badge ${
-                                  edit.confidence === "high" ? "tone-green" : "tone-amber"
-                                }`}
-                              >
-                                {edit.confidence}
                               </span>
                             </div>
-                            <div className="row-sub">
-                              <code>{edit.old_text}</code> &rarr; <code>{edit.new_text}</code>
+                            <div className="queue-meta">
+                              {edit.old_text} → {edit.new_text}
                             </div>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                          </div>
+                          <div className="queue-side">
+                            <span className={`queue-risk ${edit.confidence === "high" ? "risk-ok" : "risk-mid"}`}>
+                              {edit.confidence}
+                            </span>
+                          </div>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               )}
 
-              {activeTab === "review" && (
-                <div className="list-block">
-                  <div className="list-block-head">
-                    <h3>Needs Human Review ({filteredReviews.length})</h3>
-                    <span className="muted-teal">Never auto-patched</span>
-                  </div>
-                  {filteredReviews.length === 0 ? (
-                    <p className="empty-hint">No manual review items flagged.</p>
-                  ) : (
-                    <ul className="selectable-list">
-                      {filteredReviews.map((item, idx) => (
-                        <li key={`${item.file}-${item.line}-${idx}`}>
-                          <button
-                            type="button"
-                            className={`list-row-btn ${idx === selectedItemIdx ? "row-selected" : ""}`}
-                            onClick={() => setSelectedItemIdx(idx)}
-                          >
-                            <div className="row-top">
-                              <code>
+              {activeTab === "review" && filteredReviews.length > 0 && (
+                <div className="queue-sublist">
+                  <h4>Needs a person</h4>
+                  <ul className="queue-list">
+                    {filteredReviews.map((item, idx) => (
+                      <li key={`${item.file}-${item.line}-${idx}`}>
+                        <button
+                          type="button"
+                          className={`queue-row ${idx === selectedItemIdx ? "queue-row-on" : ""}`}
+                          onClick={() => setSelectedItemIdx(idx)}
+                        >
+                          <div className="queue-main">
+                            <div className="queue-title-line">
+                              <span className="queue-name">
                                 {item.file}:{item.line}
-                              </code>
-                              <span className="status-badge tone-amber">{item.confidence}</span>
-                            </div>
-                            <div className="row-sub">{item.source}</div>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              )}
-
-              {(activeTab === "report" || activeTab === "timeline") && (
-                <div className="list-block">
-                  <div className="list-block-head">
-                    <h3>Session Runs ({recentRuns.length})</h3>
-                    <span className="muted-teal">Click to switch inspector</span>
-                  </div>
-                  {recentRuns.length === 0 ? (
-                    <p className="empty-hint">No runs started in this session yet.</p>
-                  ) : (
-                    <ul className="selectable-list">
-                      {recentRuns.map((run) => {
-                        const tone = getStatusTone(run.status);
-                        const selected = run.id === activeRun?.id;
-                        return (
-                          <li key={run.id}>
-                            <button
-                              type="button"
-                              className={`list-row-btn ${selected ? "row-selected" : ""}`}
-                              onClick={() => onSelectRun(run.id)}
-                            >
-                              <div className="row-top">
-                                <span className="repo-ellipsis" title={run.repo}>
-                                  {run.repo}
-                                </span>
-                                <span className={`status-badge tone-${tone}`}>{run.status}</span>
-                              </div>
-                              <div className="row-sub tabular-nums">
-                                #{run.id} &middot;{" "}
-                                {new Date(run.started_at).toLocaleTimeString()}
-                              </div>
-                            </button>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </div>
-              )}
-
-              {/* Always keep recent runs accessible under edits/review too */}
-              {(activeTab === "edits" || activeTab === "review") && recentRuns.length > 0 && (
-                <div className="dashed-subpanel">
-                  <div className="list-block-head">
-                    <h4>Recent Session Runs ({recentRuns.length})</h4>
-                  </div>
-                  <ul className="selectable-list">
-                    {recentRuns.map((run) => {
-                      const tone = getStatusTone(run.status);
-                      const selected = run.id === activeRun?.id;
-                      return (
-                        <li key={run.id}>
-                          <button
-                            type="button"
-                            className={`list-row-btn ${selected ? "row-selected" : ""}`}
-                            onClick={() => onSelectRun(run.id)}
-                          >
-                            <div className="row-top">
-                              <span className="repo-ellipsis" title={run.repo}>
-                                {run.repo}
                               </span>
-                              <span className={`status-badge tone-${tone}`}>{run.status}</span>
                             </div>
-                            <div className="row-sub tabular-nums">
-                              #{run.id} &middot;{" "}
-                              {new Date(run.started_at).toLocaleTimeString()}
-                            </div>
-                          </button>
-                        </li>
-                      );
-                    })}
+                            <div className="queue-meta">{item.source}</div>
+                          </div>
+                        </button>
+                      </li>
+                    ))}
                   </ul>
                 </div>
               )}
             </div>
 
-            {/* Right 6 columns: #082A38 dark code/report inspector + dashed vertical timeline */}
-            <div className="workbench-right">
+            <div className="panel-card workbench-right">
+              <div className="detail-head">
+                <div>
+                  <p className="detail-kicker tabular-nums">
+                    {activeRun ? `${activeRun.id.slice(0, 8)} · ${activeRun.phase || "done"}` : "No run selected"}
+                  </p>
+                  <h3>{activeRun ? repoLabel(activeRun.repo) : "AST Codemod Preview"}</h3>
+                  <p className="detail-path">{activeRun?.repo || "Queue a migration to preview the diff."}</p>
+                </div>
+                <span className={`breaking-pill ${breakage > 0 ? "breaking-pill-hot" : ""}`}>
+                  {breakage > 0 ? `Breaking (${breakage}/100)` : "Clear"}
+                </span>
+              </div>
+              <div className="detail-subhead">
+                <span>AST Codemod Preview</span>
+                <span>
+                  Status: {activeRun ? displayStatus(activeRun.status) : "Idle"}
+                  {paths.patch_available && activeRun && (
+                    <>
+                      {" · "}
+                      <a href={patchDownloadUrl(activeRun.id)} download="migration.patch">
+                        patch
+                      </a>
+                    </>
+                  )}
+                  {paths.report_available && activeRun && (
+                    <>
+                      {" · "}
+                      <a href={reportDownloadUrl(activeRun.id)} download="MIGRATION_REPORT.md">
+                        report
+                      </a>
+                    </>
+                  )}
+                </span>
+              </div>
               {activeTab === "edits" && (
                 <div className="inspector-dark">
                   <div className="inspector-dark-head">
-                    <span>ast patch inspector</span>
+                    <span>− Legacy → + Rubifix target</span>
                     <span className="tabular-nums">
                       {selectedEdit
                         ? `${selectedEdit.file}:${selectedEdit.line || "?"}`
@@ -718,7 +787,6 @@ export default function WorkbenchSection({
               )}
             </div>
           </div>
-        </div>
       </div>
     </section>
   );

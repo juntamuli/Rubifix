@@ -6,28 +6,32 @@ import RunForm from "./RunForm.jsx";
 
 const TOP_MARQUEE_PILLS = [
   "HTTP.fetch → HTTP.request",
-  "AST send / csend scan",
-  "qwen2.5-coder:7b",
-  "Isolated git worktrees",
-  "Baseline RSpec gate",
+  "AST send / csend",
+  "Rename rules",
+  "Removed methods",
+  "RSpec baseline",
+  "Worktree branch",
+  "migration.patch",
   "MIGRATION_REPORT.md",
   "HTTP.fetch → HTTP.request",
-  "AST send / csend scan",
-  "qwen2.5-coder:7b",
-  "Isolated git worktrees"
+  "AST send / csend",
+  "Rename rules",
+  "Removed methods"
 ];
 
 const BOTTOM_MARQUEE_PILLS = [
-  "Untrusted LLM Validation",
-  "Confidence Scoring",
-  "3-Attempt Retry Loop",
   "Rule Confirmation Gate",
-  "127.0.0.1 Local Only",
-  "Zero Main Mutations",
-  "Untrusted LLM Validation",
-  "Confidence Scoring",
-  "3-Attempt Retry Loop",
-  "Rule Confirmation Gate"
+  "3-Attempt Retry",
+  "Low-Confidence Review",
+  "Dirty Tree Guard",
+  "Local Ollama",
+  "127.0.0.1 Only",
+  "Rule Confirmation Gate",
+  "3-Attempt Retry",
+  "Low-Confidence Review",
+  "Dirty Tree Guard",
+  "Local Ollama",
+  "127.0.0.1 Only"
 ];
 
 function PuffyCloud({ className }) {
@@ -124,8 +128,8 @@ export default function HeroSection({
           <div className="speech-callout">
             <span className="speech-tail-left" aria-hidden="true" />
             <p>
-              local changelog-driven ruby migration agent that scans ast nodes, isolates
-              worktrees, and verifies rspec.
+              autonomous api migration agent that rewrites deprecated ruby call sites, schemas,
+              and auth flows without touching main.
             </p>
           </div>
         </motion.div>

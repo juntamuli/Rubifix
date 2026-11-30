@@ -17,6 +17,11 @@ export default function NightFooter({ onJumpForm }) {
 
   return (
     <footer id="horizon" ref={footerRef} className="night-footer bg-night-dots">
+      <div className="night-scallop" aria-hidden="true">
+        {Array.from({ length: 14 }, (_, index) => (
+          <span key={index} className="night-puff" />
+        ))}
+      </div>
       <div className="night-horizon-wrap" aria-hidden="true">
         <motion.svg
           className="night-moon-svg"

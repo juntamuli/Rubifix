@@ -76,7 +76,7 @@ export default function RunForm({
                 value={form.repo}
                 onChange={(e) => onChange("repo", e.target.value)}
                 onKeyDown={(e) => handleStepKeyDown(e, 2, hasRepo)}
-                placeholder="Paste local repo path or https:// git URL..."
+                placeholder="Scan a local repo path or git URL (e.g. ./demo_repo)"
                 aria-label="Repository local path or https git URL"
                 autoComplete="off"
               />
@@ -88,13 +88,13 @@ export default function RunForm({
                 whileHover={hasRepo ? { y: -1 } : undefined}
                 whileTap={hasRepo ? { scale: 0.97 } : undefined}
               >
-                Next &rarr;
+                Inspect Migration →
               </motion.button>
             </div>
 
             {recentRuns.length > 0 && (
               <div className="quick-runs-row">
-                <span className="quick-runs-label">Recent runs:</span>
+                <span className="quick-runs-label">Active runs:</span>
                 {recentRuns.slice(0, 4).map((run) => (
                   <button
                     key={run.id}

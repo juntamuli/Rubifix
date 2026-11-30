@@ -1,41 +1,35 @@
-import React, { useEffect, useRef, useState } from "react";
-import { motion, useScroll, useTransform } from "motion/react";
+import React, { useEffect, useState } from "react";
 
 const STAGES = [
   {
     num: "01",
-    key: "parse",
-    title: "extract rules",
-    summary: "Parses untrusted changelog text via local Ollama or LM Studio with strict JSON validation.",
-    detail: "Separates supported :rename / :removed rules from unsupported manual changes and emits parser warnings."
+    key: "scan",
+    category: "static analysis",
+    title: "Schema & AST Scan",
+    summary:
+      "Indexes deprecated methods, changelog rules, and typed call sites across Ruby before a line is rewritten.",
+    snippet: "scan --target ./lib --changelog CHANGELOG.md",
+    metric: "Parser AST"
   },
   {
     num: "02",
-    key: "confirm_rules",
-    title: "confirm scope",
-    summary: "Pauses the pipeline at AWAITING CONFIRMATION until you approve or filter extracted rules.",
-    detail: "Auto-cancels after 10 minutes of inactivity or whenever you click Cancel Run."
+    key: "diff",
+    category: "contract mapping",
+    title: "Breaking Diff Graph",
+    summary:
+      "Pinpoints renamed methods, removed calls, and low-confidence receivers before writing a patch.",
+    snippet: "diff: HTTP.fetch → HTTP.request (breaking)",
+    metric: "Rule gate"
   },
   {
     num: "03",
-    key: "scan",
-    title: "ast scan & baseline",
-    summary: "Scans tracked .rb files via Parser AST and runs baseline RSpec on pristine HEAD.",
-    detail: "Scores receivers as high, medium, or low confidence; low-confidence calls stay manual."
-  },
-  {
-    num: "04",
-    key: "apply",
-    title: "worktree patch & retry",
-    summary: "Applies validated edits in a temporary git worktree on a rubifix/* branch.",
-    detail: "Runs post-patch RSpec with up to 3 attempts on :removed edits; never touches your working tree."
-  },
-  {
-    num: "05",
-    key: "report",
-    title: "report & patch artifacts",
-    summary: "Writes MIGRATION_REPORT.md and migration.patch (omitted on FAILED or BASELINE FAILED).",
-    detail: "Surfaces confidence breakdown, manual review reasons, and test comparisons."
+    key: "rewrite",
+    category: "ast rewrite",
+    title: "Autonomous Codemod",
+    summary:
+      "Writes a minimal patch in a temporary git worktree, then reruns RSpec without touching main.",
+    snippet: "+ HTTP.request(url)",
+    metric: "3 attempt cap"
   }
 ];
 
@@ -43,25 +37,44 @@ function stageIndexForPhase(phase) {
   switch (phase) {
     case "starting":
     case "parse":
+    case "scan":
+    case "baseline":
       return 0;
     case "confirm_rules":
       return 1;
-    case "scan":
-    case "baseline":
-      return 2;
     case "apply":
     case "test":
-      return 3;
     case "report":
     case "done":
-      return 4;
+      return 2;
     default:
       return 0;
   }
 }
 
+function PuffyCloud() {
+  return (
+    <svg className="pipeline-cloud" viewBox="0 0 200 110" aria-hidden="true">
+      <path
+        d="M46 88c-16-2-28-16-28-32 0-16 12-28 28-30 4-16 18-28 36-28 14 0 26 8 32 20 4-2 8-3 14-3 16 0 28 12 30 28 14 2 26 14 26 30 0 16-14 28-32 28H58c-4 0-8-1-12-3Z"
+        fill="#ffffff"
+      />
+      <path
+        d="M46 88c-16-2-28-16-28-32 0-16 12-28 28-30 4-16 18-28 36-28 14 0 26 8 32 20 4-2 8-3 14-3 16 0 28 12 30 28 14 2 26 14 26 30 0 16-14 28-32 28H58c-4 0-8-1-12-3Z"
+        fill="url(#pipeCloud)"
+      />
+      <defs>
+        <linearGradient id="pipeCloud" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#ffffff" />
+          <stop offset="70%" stopColor="#ffffff" />
+          <stop offset="100%" stopColor="#c8f4ff" />
+        </linearGradient>
+      </defs>
+    </svg>
+  );
+}
+
 export default function PipelineTrack({ activePhase }) {
-  const sectionRef = useRef(null);
   const [selectedIdx, setSelectedIdx] = useState(0);
 
   useEffect(() => {
@@ -70,57 +83,58 @@ export default function PipelineTrack({ activePhase }) {
     }
   }, [activePhase]);
 
-  const { scrollYProgress } = useScroll({
-    target: sectionRef,
-    offset: ["start end", "end start"]
-  });
-
-  const trackX = useTransform(scrollYProgress, [0.15, 0.85], [24, -120]);
-  const rulerScale = useTransform(scrollYProgress, [0.15, 0.85], [0.15, 1]);
+  const rulerScale = (selectedIdx + 1) / STAGES.length;
 
   return (
-    <section id="pipeline" ref={sectionRef} className="pipeline-section bg-sky-bright-dots">
-      <div className="section-inner">
+    <section id="pipeline" className="pipeline-section bg-sky-dots">
+      <PuffyCloud />
+      <div className="section-inner pipeline-inner">
         <div className="pipeline-header">
-          <div>
-            <span className="eyebrow-tag">execution architecture</span>
-            <h2 className="font-display section-title-lower">five-stage pipeline</h2>
-          </div>
+          <h2 className="font-display pipeline-display">
+            agent
+            <br />
+            pipeline
+          </h2>
 
-          <div className="ruler-box" aria-hidden="true">
+          <div className="ruler-box">
             <div className="ruler-labels">
-              <span className="tabular-nums">01</span>
-              <span className="tabular-nums">05</span>
+              <span>01 / AST</span>
+              <span>05 / REPORT</span>
             </div>
             <div className="ruler-track">
-              <motion.div className="ruler-fill" style={{ scaleX: rulerScale }} />
+              <div className="ruler-fill" style={{ transform: `scaleX(${rulerScale})` }} />
             </div>
           </div>
         </div>
 
-        <motion.div className="pipeline-cards-track" style={{ x: trackX }}>
+        <div className="pipeline-cards-track">
           {STAGES.map((stage, idx) => {
             const isSelected = idx === selectedIdx;
             return (
-              <motion.button
+              <button
                 key={stage.num}
                 type="button"
                 className={`stage-card ${isSelected ? "stage-card-active" : ""}`}
                 onClick={() => setSelectedIdx(idx)}
-                whileHover={{ y: -4 }}
-                whileTap={{ scale: 0.98 }}
+                aria-pressed={isSelected}
               >
                 <div className="stage-card-top">
-                  <span className="stage-num tabular-nums">{stage.num}</span>
-                  <span className="stage-phase-pill">{stage.key}</span>
+                  <span className="stage-num">STAGE {stage.num}</span>
+                  <span className="stage-phase-pill">{stage.category}</span>
                 </div>
-                <h3 className="font-display stage-title">{stage.title}</h3>
+                <h3 className="stage-title">{stage.title}</h3>
                 <p className="stage-summary">{stage.summary}</p>
-                <p className="stage-detail">{stage.detail}</p>
-              </motion.button>
+                <div className="stage-snippet">
+                  <code>{stage.snippet}</code>
+                </div>
+                <div className="stage-foot">
+                  <span>{stage.metric}</span>
+                  <span className="stage-foot-action">{isSelected ? "Active Stage" : "Inspect"}</span>
+                </div>
+              </button>
             );
           })}
-        </motion.div>
+        </div>
       </div>
     </section>
   );

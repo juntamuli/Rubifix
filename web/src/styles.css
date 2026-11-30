@@ -1,6 +1,6 @@
 :root {
-  --sky-canvas: #2cbdda;
-  --sky-bright: #33cbea;
+  --sky-canvas: #2ec8e8;
+  --sky-bright: #35d0ee;
   --cyan-highlight: #64ecfe;
   --cyan-soft: #99eeff;
   --teal-ink: #044754;
@@ -45,10 +45,10 @@ pre {
 }
 
 .font-display {
-  font-family: "Montserrat", "Inter", ui-sans-serif, system-ui, sans-serif;
+  font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
   font-weight: 800;
-  letter-spacing: -0.038em;
-  line-height: 0.9;
+  letter-spacing: -0.055em;
+  line-height: 0.86;
   text-wrap: balance;
 }
 
@@ -64,8 +64,8 @@ pre {
 /* Signature Dot-Matrix Textures */
 .bg-sky-dots {
   background-color: var(--sky-canvas);
-  background-image: radial-gradient(rgba(255, 255, 255, 0.24) 1px, transparent 1px);
-  background-size: 10px 10px;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.42) 1.15px, transparent 1.2px);
+  background-size: 15px 15px;
 }
 
 .bg-sky-bright-dots {
