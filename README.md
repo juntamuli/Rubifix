@@ -7,11 +7,13 @@ Rubifix is a changelog-driven code-migration CLI for Ruby repositories. Given a 
 - Ruby **3.2+**
 - Git
 - Bundler
+- Node.js **18+** & npm (for building the Web UI)
 - A local LLM runtime ([Ollama](https://ollama.com) or [LM Studio](https://lmstudio.ai))
 
 ```bash
 bundle install
-chmod +x bin/rubifix bin/smoke
+chmod +x bin/rubifix bin/rubifix-web bin/smoke
+cd web && npm install && npm run build && cd ..
 ```
 
 ## LLM Provider Setup
@@ -72,6 +74,29 @@ bundle exec bin/smoke
 RUBIFIX_PROVIDER=lmstudio RUBIFIX_MODEL=qwen2.5-coder bundle exec bin/smoke
 ```
 
+## Web UI Usage (`bin/rubifix-web`)
+
+Build the React/Vite frontend into `web/dist/` and start the local Sinatra/Puma server:
+
+```bash
+cd web && npm install && npm run build && cd ..
+bundle exec bin/rubifix-web --port 4567
+```
+
+Open `http://127.0.0.1:4567` in your browser.
+
+### Web Options
+- `--port PORT`: TCP port to bind on `127.0.0.1` (default: `4567`).
+- `--api-only`: Start only the `/api/*` server without requiring `web/dist` (useful alongside `cd web && npm run dev` during frontend development).
+
+If `web/dist` has not been built yet, `bin/rubifix-web` prints build instructions and exits with status `1`.
+
+### Web Workflow
+1. Check the `/api/health` badge to confirm your local LLM provider and model (`qwen2.5-coder:7b` by default) are reachable.
+2. Enter a local git repository root path or `https://` git URL, paste or upload a changelog, choose provider/model/options, and check **"I understand tests execute this repo's code"**.
+3. Review the extracted `rename`/`removed` rules (alongside any non-selectable unsupported items and parser warnings), select rules to apply, and click **Continue** (or **Cancel Run**; unconfirmed runs auto-cancel after 10 minutes).
+4. Watch live SSE progress (`parse`, `confirm_rules`, `scan`, `baseline`, `apply`, `test`, `report`) and inspect or download `MIGRATION_REPORT.md` and `migration.patch` (when available).
+
 ## How Confidence Works
 
 Rubifix classifies every matching `send` / safe-navigation (`csend`) call site:
@@ -90,6 +115,9 @@ Rubifix classifies every matching `send` / safe-navigation (`csend`) call site:
 | `NEEDS REVIEW` | Findings could not be auto-applied or failure was unrelated to edited lines | `1` (nonzero) |
 | `FAILED` | Post-patch tests failed, timed out, dropped examples, or exhausted 3 attempts | `1` (nonzero) |
 | `BASELINE FAILED` | Untouched `HEAD` baseline tests failed or had 0 examples (no patch generated) | `1` (nonzero) |
+| `CANCELLED` | Web UI run cancelled by the user or confirmation timed out after 10 minutes | — (Web UI) |
+
+Transient web run states: `RUNNING` and `AWAITING CONFIRMATION`.
 
 CLI errors (missing repo, non-git or subdirectory path, dirty working tree without `--allow-dirty`, Ollama/LM Studio unreachable, model not found, malformed changelog/LLM JSON after retries, declined confirmation, or non-TTY without `--yes`) print an `Error:` message to stderr and exit with code `1`.
 
@@ -102,4 +130,6 @@ CLI errors (missing repo, non-git or subdirectory path, dirty working tree witho
 ## Safety Warning
 
 > **Do not run Rubifix on untrusted repositories.**
-> Running `bundle exec rspec` inside the baseline or migration worktree executes the target repository's Ruby code (`Gemfile`, `spec_helper.rb`, application code, and tests) with your local environment, filesystem, and network permissions.
+> - Running `bundle exec rspec` inside the baseline or migration worktree executes the target repository's Ruby code (`Gemfile`, `spec_helper.rb`, application code, and tests) with your local environment, filesystem, and network permissions.
+> - `bin/rubifix-web` binds strictly to `127.0.0.1`, validates `Host` and `Origin` headers, rejects non-`application/json` `POST` requests, and has no wildcard CORS. Do not expose it beyond localhost.
+> - Passing tests do not prove correctness; always review `migration.patch` and `MIGRATION_REPORT.md` before merging.
