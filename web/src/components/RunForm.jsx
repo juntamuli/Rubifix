@@ -1,4 +1,5 @@
 import React from "react";
+import { motion } from "motion/react";
 
 export default function RunForm({
   form,
@@ -23,16 +24,22 @@ export default function RunForm({
     form.model.trim().length > 0;
 
   return (
-    <form className="card form-card" onSubmit={onSubmit}>
-      <div className="card-header">
-        <h2>New Migration Run</h2>
-        <span className="muted">Runs in an isolated temporary git worktree</span>
+    <form className="floating-card hero-form-card" onSubmit={onSubmit}>
+      <div className="form-header-row">
+        <div>
+          <h2 className="font-display form-title-lower">launch a migration</h2>
+          <p className="muted-teal">
+            Target runs in an isolated temporary git worktree; original branch stays untouched.
+          </p>
+        </div>
+        <span className="pill-ice">127.0.0.1 only</span>
       </div>
 
       <div className="field">
         <label htmlFor="repo-input">Repository (local path or https:// git URL)</label>
         <input
           id="repo-input"
+          className="ice-input"
           type="text"
           value={form.repo}
           onChange={(e) => onChange("repo", e.target.value)}
@@ -44,8 +51,8 @@ export default function RunForm({
       <div className="field">
         <div className="label-row">
           <label htmlFor="changelog-input">Changelog</label>
-          <label className="upload-btn">
-            Upload file
+          <label className="upload-pill">
+            Upload .md / .txt
             <input
               type="file"
               accept=".md,.txt,.markdown,text/plain,text/markdown"
@@ -56,18 +63,20 @@ export default function RunForm({
         </div>
         <textarea
           id="changelog-input"
-          rows={6}
+          className="ice-input"
+          rows={4}
           value={form.changelogText}
           onChange={(e) => onChange("changelogText", e.target.value)}
           placeholder="Paste breaking changes from CHANGELOG.md or upload a file..."
         />
       </div>
 
-      <div className="form-grid">
+      <div className="form-grid-3">
         <div className="field">
           <label htmlFor="provider-select">Provider</label>
           <select
             id="provider-select"
+            className="ice-input"
             value={form.provider}
             onChange={(e) => onChange("provider", e.target.value)}
           >
@@ -80,6 +89,7 @@ export default function RunForm({
           <label htmlFor="model-input">Model</label>
           <input
             id="model-input"
+            className="ice-input"
             type="text"
             value={form.model}
             onChange={(e) => onChange("model", e.target.value)}
@@ -91,6 +101,7 @@ export default function RunForm({
           <label htmlFor="base-url-input">Base URL (optional)</label>
           <input
             id="base-url-input"
+            className="ice-input"
             type="text"
             value={form.baseUrl}
             onChange={(e) => onChange("baseUrl", e.target.value)}
@@ -103,8 +114,8 @@ export default function RunForm({
         </div>
       </div>
 
-      <div className="checkbox-group">
-        <label className="checkbox-row">
+      <div className="checkbox-stack">
+        <label className="check-row">
           <input
             type="checkbox"
             checked={form.dryRun}
@@ -113,7 +124,7 @@ export default function RunForm({
           <span>Dry run (scan &amp; report only; skip worktree patching and RSpec)</span>
         </label>
 
-        <label className="checkbox-row">
+        <label className="check-row">
           <input
             type="checkbox"
             checked={form.allowDirty}
@@ -122,22 +133,32 @@ export default function RunForm({
           <span>Allow dirty working tree (untracked files are still ignored)</span>
         </label>
 
-        <label className="checkbox-row trust-box">
+        <label className="check-row trust-ack-row">
           <input
             type="checkbox"
             checked={form.trustRepoCode}
             onChange={(e) => onChange("trustRepoCode", e.target.checked)}
           />
           <span>
-            <strong>I understand tests execute this repo&apos;s code</strong> (only run on trusted repositories)
+            <strong>I understand tests execute this repo&apos;s code</strong> (only run on trusted
+            repositories)
           </span>
         </label>
       </div>
 
-      <div className="form-actions">
-        <button type="submit" className="btn-primary" disabled={!canSubmit}>
+      <div className="form-submit-row">
+        <motion.button
+          type="submit"
+          className="btn-night-cta"
+          disabled={!canSubmit}
+          whileHover={canSubmit ? { y: -2 } : undefined}
+          whileTap={canSubmit ? { scale: 0.97 } : undefined}
+        >
           {submitting ? "Starting Run..." : "Run Migration"}
-        </button>
+        </motion.button>
+        <span className="muted-teal">
+          Passing tests do not prove correctness.
+        </span>
       </div>
     </form>
   );

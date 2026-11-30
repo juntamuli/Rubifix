@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { MotionConfig } from "motion/react";
 import {
   cancelRun,
   confirmRules,
@@ -9,14 +10,13 @@ import {
   startRun,
   subscribeRunEvents
 } from "./api/client.js";
-import ErrorBanner from "./components/ErrorBanner.jsx";
-import HealthBadge from "./components/HealthBadge.jsx";
-import ProgressPanel from "./components/ProgressPanel.jsx";
-import RecentRuns from "./components/RecentRuns.jsx";
-import ResultView from "./components/ResultView.jsx";
-import RuleConfirmation from "./components/RuleConfirmation.jsx";
-import RunForm from "./components/RunForm.jsx";
-import { isActiveStatus, isTerminalStatus } from "./utils/status.js";
+import CloudStatement from "./components/CloudStatement.jsx";
+import HeroSection from "./components/HeroSection.jsx";
+import NightFooter from "./components/NightFooter.jsx";
+import PipelineTrack from "./components/PipelineTrack.jsx";
+import ScrollChrome from "./components/ScrollChrome.jsx";
+import WorkbenchSection from "./components/WorkbenchSection.jsx";
+import { isActiveStatus } from "./utils/status.js";
 
 const INITIAL_FORM = {
   repo: "",
@@ -145,6 +145,10 @@ export default function App() {
     setForm((prev) => ({ ...prev, [field]: value }));
   };
 
+  const scrollToId = (id) => {
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
   const handleStartRun = async (event) => {
     event.preventDefault();
     setError(null);
@@ -166,6 +170,7 @@ export default function App() {
       await loadRunDetail(created.id);
       attachEventStream(created.id);
       await refreshRuns();
+      scrollToId("workbench");
     } catch (err) {
       setError(err);
     } finally {
@@ -224,76 +229,40 @@ export default function App() {
     : null;
 
   return (
-    <div className="app-shell">
-      <header className="top-bar">
-        <div className="top-bar-inner">
-          <div className="brand">
-            <span className="brand-mark">R</span>
-            <div>
-              <h1>Rubifix</h1>
-              <p>Local changelog-driven Ruby AST migration</p>
-            </div>
-          </div>
-          <HealthBadge
-            health={health}
-            loading={healthLoading}
-            onRefresh={refreshHealth}
-          />
-        </div>
-      </header>
+    <MotionConfig reducedMotion="user">
+      <div className="sky-app-shell">
+        <ScrollChrome />
 
-      <main className="main-grid">
-        <div className="primary-col">
-          <ErrorBanner
-            error={error || activeRunError}
-            onDismiss={() => setError(null)}
-          />
+        <HeroSection
+          health={health}
+          healthLoading={healthLoading}
+          onRefreshHealth={refreshHealth}
+          form={form}
+          onFormChange={handleFieldChange}
+          onSubmit={handleStartRun}
+          submitting={busyAction}
+          runDisabled={isActiveStatus(activeRun?.status)}
+          error={error || activeRunError}
+          onDismissError={() => setError(null)}
+        />
 
-          <RunForm
-            form={form}
-            onChange={handleFieldChange}
-            onSubmit={handleStartRun}
-            submitting={busyAction}
-            disabled={isActiveStatus(activeRun?.status)}
-          />
+        <PipelineTrack activePhase={activeRun?.phase} />
 
-          {activeRun?.status === "AWAITING CONFIRMATION" && (
-            <RuleConfirmation
-              run={activeRun}
-              onConfirm={handleConfirmRules}
-              onCancel={handleCancelRun}
-              busy={busyAction}
-            />
-          )}
+        <WorkbenchSection
+          activeRun={activeRun}
+          recentRuns={recentRuns}
+          events={events}
+          reportText={reportText}
+          onSelectRun={handleSelectRecent}
+          onConfirmRules={handleConfirmRules}
+          onCancelRun={handleCancelRun}
+          busyAction={busyAction}
+        />
 
-          {activeRun && (
-            <ProgressPanel
-              run={activeRun}
-              events={events}
-              onCancel={handleCancelRun}
-              cancelling={busyAction}
-            />
-          )}
+        <CloudStatement />
 
-          {activeRun && isTerminalStatus(activeRun.status) && (
-            <ResultView run={activeRun} reportText={reportText} />
-          )}
-        </div>
-
-        <div className="side-col">
-          <RecentRuns
-            runs={recentRuns}
-            activeRunId={activeRun?.id}
-            onSelectRun={handleSelectRecent}
-          />
-        </div>
-      </main>
-
-      <footer className="safety-footer">
-        <strong>Passing tests do not prove correctness.</strong> Always review{" "}
-        <code>migration.patch</code> and <code>MIGRATION_REPORT.md</code> before
-        merging. Server stays bound to <code>127.0.0.1</code>.
-      </footer>
-    </div>
+        <NightFooter onJumpForm={() => scrollToId("hero")} />
+      </div>
+    </MotionConfig>
   );
 }
