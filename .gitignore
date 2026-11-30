@@ -20,7 +20,9 @@ web/dist/
 /tmp/
 /coverage/
 
-# Environment & OS / Editor files
+# Environment & OS / Editor / Agent files
+/.agents/
+/.agent/
 .env
 .env.*
 !.env.example
