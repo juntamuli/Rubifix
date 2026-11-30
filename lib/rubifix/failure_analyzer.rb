@@ -35,13 +35,21 @@ module Rubifix
       end
 
       implicated = find_implicated_edits(repo_path, edits, new_failures, test_result.raw_output)
+      revisable = implicated.select { |edit| edit.kind == :removed }
 
-      status = implicated.empty? ? :unrelated : :related
+      status = if implicated.empty?
+                 :unrelated
+               elsif revisable.empty?
+                 :non_revisable
+               else
+                 :related
+               end
+
       Analysis.new(
         status: status,
         pre_existing_failures: pre_existing,
         new_failures: new_failures,
-        implicated_edits: implicated
+        implicated_edits: revisable
       )
     end
 
@@ -53,6 +61,16 @@ module Rubifix
         unless implicated_edits.include?(edit)
           revised_edits << edit
           next
+        end
+
+        unless edit.kind == :removed
+          reason = "Deterministic :#{edit.kind || :rename} edit is not eligible for LLM revision"
+          return RevisionResult.new(
+            edits: [],
+            rejected: [PatchGenerator::RejectedFinding.new(finding: edit.finding, reason: reason)],
+            duplicate?: false,
+            changed_descriptions: [reason]
+          )
         end
 
         rule = rules_by_finding[edit.finding]

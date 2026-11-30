@@ -158,4 +158,57 @@ RSpec.describe Rubifix::FailureAnalyzer do
     expect(analysis.status).to eq(:unrelated)
     expect(analysis.implicated_edits).to be_empty
   end
+
+  it "never sends deterministic :rename edits to the LLM for revision" do
+    rename_finding = Rubifix::RepoScanner::Finding.new(
+      file: "/repo/lib/app.rb",
+      line: 8,
+      column: 4,
+      source_range: nil,
+      selector_range: nil,
+      receiver: Rubifix::RepoScanner::Receiver.new(source: "HTTP", kind: :constant),
+      confidence: :high,
+      status: :applicable
+    )
+    rename_edit = Rubifix::PatchGenerator::Edit.new(
+      file: "/repo/lib/app.rb",
+      byte_range: 0...5,
+      old_text: "fetch",
+      new_text: "request",
+      finding: rename_finding,
+      kind: :rename,
+      confidence: :high
+    )
+    failure = {
+      id: "./spec/app_spec.rb[1:1]",
+      description: "App#fetch_direct",
+      message: "HTTP.request failed",
+      backtrace: ["lib/app.rb:8:in 'fetch_direct'"]
+    }
+    baseline = make_test_result(passed: true)
+    post_patch = make_test_result(passed: false, failures: [failure])
+
+    fake_llm = instance_double(Rubifix::LLMClient)
+    expect(fake_llm).not_to receive(:complete)
+    analyzer = described_class.new(llm_client: fake_llm)
+
+    analysis = analyzer.classify_failures(
+      repo_path: "/repo",
+      baseline_result: baseline,
+      test_result: post_patch,
+      edits: [rename_edit]
+    )
+    expect(analysis.status).to eq(:non_revisable)
+    expect(analysis.implicated_edits).to be_empty
+
+    revision = analyzer.revise_edits(
+      edits: [rename_edit],
+      implicated_edits: [rename_edit],
+      rules_by_finding: { rename_finding => rule },
+      test_result: post_patch,
+      previous_patch_signatures: Set.new
+    )
+    expect(revision.rejected.size).to eq(1)
+    expect(revision.edits).to be_empty
+  end
 end

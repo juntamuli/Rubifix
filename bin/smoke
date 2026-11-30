@@ -11,7 +11,7 @@ changelog_path = File.join(root_dir, "examples/changelog.md")
 rubifix_bin = File.join(root_dir, "bin/rubifix")
 
 provider = ENV.fetch("RUBIFIX_PROVIDER", "ollama")
-model = ENV.fetch("RUBIFIX_MODEL", "llama3")
+model = ENV.fetch("RUBIFIX_MODEL", "qwen2.5-coder:7b")
 base_url = ENV["RUBIFIX_BASE_URL"]
 
 exit_code = 1

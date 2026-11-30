@@ -35,15 +35,15 @@ RSpec.describe Rubifix::LLMClient do
     recorded
   end
 
-  it "configures ollama by default at http://localhost:11434 with assume_model_exists" do
+  it "configures ollama by default at http://localhost:11434 with qwen2.5-coder:7b and assume_model_exists" do
     recorded = build_fake_context(response_content: "[]")
 
-    client = described_class.new(provider: "ollama", model: "llama3")
+    client = described_class.new
     expect(client.complete("hello")).to eq("[]")
 
     expect(recorded[:config].ollama_api_base).to eq("http://localhost:11434/v1")
     expect(recorded[:chat_kwargs]).to eq(
-      model: "llama3",
+      model: "qwen2.5-coder:7b",
       provider: :ollama,
       assume_model_exists: true
     )
@@ -67,7 +67,7 @@ RSpec.describe Rubifix::LLMClient do
 
   it "allows --base-url to override the provider base URL" do
     recorded_ollama = build_fake_context(response_content: "[]")
-    described_class.new(provider: "ollama", model: "llama3", base_url: "http://127.0.0.1:11500").complete("hi")
+    described_class.new(provider: "ollama", model: "qwen2.5-coder:7b", base_url: "http://127.0.0.1:11500").complete("hi")
     expect(recorded_ollama[:config].ollama_api_base).to eq("http://127.0.0.1:11500/v1")
 
     recorded_lm = build_fake_context(response_content: "[]")
@@ -78,7 +78,7 @@ RSpec.describe Rubifix::LLMClient do
   it "raises a friendly ConnectionError naming the URL and how to start Ollama/LM Studio" do
     build_fake_context(error_to_raise: Errno::ECONNREFUSED.new("Connection refused - localhost:11434"))
 
-    ollama_client = described_class.new(provider: "ollama", model: "llama3")
+    ollama_client = described_class.new(provider: "ollama", model: "qwen2.5-coder:7b")
     expect do
       ollama_client.complete("hi")
     end.to raise_error(Rubifix::LLMClient::ConnectionError) { |err|

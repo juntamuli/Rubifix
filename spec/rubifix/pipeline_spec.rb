@@ -153,6 +153,9 @@ RSpec.describe Rubifix::Pipeline do
 
     expect(result.status).to eq("FAILED")
     expect(result.test_result.passed?).to be(false)
+    expect(fake_llm_client).to have_received(:complete).once
+    expect(result.attempts.size).to eq(1)
+    expect(File.read(result.report_path)).to match(/not revisable/i)
     expect(git("status", "--porcelain")).to eq("")
   end
 
@@ -331,8 +334,32 @@ RSpec.describe Rubifix::Pipeline do
     expect(report).to include("### Skipped Files")
   end
 
-  it "stops with NO CHANGES NEEDED and skips scanning when changelog yields zero rules" do
+  it "stops with NO CHANGES NEEDED, emits a warning on non-empty changelog, and skips scanning when changelog yields zero rules" do
     zero_client = instance_double(Rubifix::LLMClient, complete: "[]")
+    scanner_double = instance_double(Rubifix::RepoScanner, validate_clean_working_tree!: nil)
+    allow(Rubifix::RepoScanner).to receive(:new).and_return(scanner_double)
+    expect(scanner_double).not_to receive(:scan)
+    events = []
+
+    result = described_class.run(
+      repo: @repo_copy,
+      changelog: example_changelog,
+      llm_client: zero_client,
+      yes: true,
+      output_dir: @output_dir,
+      on_event: ->(e) { events << e }
+    )
+
+    expect(result.status).to eq("NO CHANGES NEEDED")
+    expect(File.read(result.patch_path)).to eq("")
+    expect(events.map(&:type)).to include(:warning)
+    expect(File.read(result.report_path)).to include("verify changelog manually")
+    expect(git("branch", "--list").lines.map { |b| b.delete("*").strip }).to eq(["main"])
+  end
+
+  it "returns NEEDS REVIEW and lists unsupported changes when parser returns only unsupported changes" do
+    unsupported_json = '[{"type":"argument_change","old_receiver":"HTTP","old_method":"fetch","replacement_note":"Add timeout: keyword"}]'
+    unsupported_client = instance_double(Rubifix::LLMClient, complete: unsupported_json)
     scanner_double = instance_double(Rubifix::RepoScanner, validate_clean_working_tree!: nil)
     allow(Rubifix::RepoScanner).to receive(:new).and_return(scanner_double)
     expect(scanner_double).not_to receive(:scan)
@@ -340,13 +367,16 @@ RSpec.describe Rubifix::Pipeline do
     result = described_class.run(
       repo: @repo_copy,
       changelog: example_changelog,
-      llm_client: zero_client,
+      llm_client: unsupported_client,
       yes: true,
       output_dir: @output_dir
     )
 
-    expect(result.status).to eq("NO CHANGES NEEDED")
-    expect(File.read(result.patch_path)).to eq("")
+    expect(result.status).to eq("NEEDS REVIEW")
+    report = File.read(result.report_path)
+    expect(report).to include("NEEDS REVIEW")
+    expect(report).to include("argument_change")
+    expect(report).to include("unsupported, manual")
     expect(git("branch", "--list").lines.map { |b| b.delete("*").strip }).to eq(["main"])
   end
 
@@ -633,11 +663,15 @@ RSpec.describe Rubifix::Pipeline do
       )
 
       expect(result.status).to eq("FAILED")
+      expect(result.branch).to be_nil
+      expect(result.patch_path).to be_nil
+      expect(File.exist?(File.join(@output_dir, "migration.patch"))).to be(false)
       expect(revision_calls).to eq(2)
       expect(result.attempts.size).to eq(3)
 
       report = File.read(result.report_path)
       expect(report).not_to include("SUCCESS")
+      expect(report).to include("Branch: `none`")
       expect(report).to include("Attempt 1")
       expect(report).to include("Attempt 2")
       expect(report).to include("Attempt 3")
@@ -645,6 +679,7 @@ RSpec.describe Rubifix::Pipeline do
 
       expect(git("rev-parse", "HEAD").strip).to eq(original_head)
       expect(git("status", "--porcelain")).to eq("")
+      expect(git("branch", "--list").lines.map { |b| b.delete("*").strip }).to eq(["main"])
       expect(git("worktree", "list").lines.size).to eq(1)
     end
 

@@ -17,11 +17,11 @@ chmod +x bin/rubifix bin/smoke
 ## LLM Provider Setup
 
 ### Ollama (default)
-Rubifix defaults to `ollama` (`--provider ollama`, `--model llama3`, base URL `http://localhost:11434`):
+Rubifix defaults to `ollama` (`--provider ollama`, `--model qwen2.5-coder:7b`, base URL `http://localhost:11434`):
 
 ```bash
 ollama serve
-ollama pull llama3
+ollama pull qwen2.5-coder:7b
 ```
 
 ### LM Studio
@@ -44,7 +44,7 @@ bundle exec bin/rubifix \
   --repo /path/to/target_repo \
   --changelog /path/to/CHANGELOG.md \
   [--provider ollama|lmstudio] \
-  [--model llama3] \
+  [--model qwen2.5-coder:7b] \
   [--base-url URL] \
   [--dry-run] \
   [--allow-dirty] \
@@ -56,7 +56,7 @@ bundle exec bin/rubifix \
 - `--repo`: Path to the root of a clean git repository (must match `git rev-parse --show-toplevel`).
 - `--changelog`: Path to the changelog file.
 - `--provider`: LLM provider (`ollama` default, or `lmstudio`).
-- `--model`: Model name/tag (`llama3` default).
+- `--model`: Model name/tag (`qwen2.5-coder:7b` default).
 - `--base-url`: Override the provider base URL.
 - `--dry-run`: Parse changelog, scan `.rb` files, and write `MIGRATION_REPORT.md` without creating a worktree/branch or running tests.
 - `--allow-dirty`: Override the dirty-working-tree guard with a warning (untracked files are still not scanned).

@@ -115,6 +115,7 @@ module Rubifix
       temp_root = Dir.mktmpdir("rubifix-worktree-")
       worktree_path = File.join(temp_root, "repo")
       worktree_created = false
+      base_sha = branch ? run_git!("rev-parse", "HEAD", chdir: @repo_path).strip : nil
 
       if branch
         run_git!("worktree", "add", "-b", branch, worktree_path, "HEAD", chdir: @repo_path)
@@ -125,7 +126,7 @@ module Rubifix
 
       yield(worktree_path)
     ensure
-      cleanup_worktree(worktree_path, temp_root, worktree_created)
+      cleanup_worktree(worktree_path, temp_root, worktree_created, branch: branch, base_sha: base_sha)
     end
 
     def validate_git_repo!
@@ -163,10 +164,17 @@ module Rubifix
       end
     end
 
-    def cleanup_worktree(worktree_path, temp_root, worktree_created)
+    def cleanup_worktree(worktree_path, temp_root, worktree_created, branch: nil, base_sha: nil)
       if worktree_created && worktree_path
         Open3.capture3("git", "worktree", "remove", "--force", worktree_path, chdir: @repo_path)
         Open3.capture3("git", "worktree", "prune", chdir: @repo_path)
+      end
+
+      if branch && base_sha
+        count_out, _err, status = Open3.capture3("git", "rev-list", "--count", "#{base_sha}..#{branch}", chdir: @repo_path)
+        if status.success? && count_out.strip == "0"
+          Open3.capture3("git", "branch", "-D", branch, chdir: @repo_path)
+        end
       end
     ensure
       FileUtils.rm_rf(temp_root) if temp_root && Dir.exist?(temp_root)

@@ -85,6 +85,8 @@ module Rubifix
         when :tests_finished
           res = event.data[:result]
           puts "Post-patch tests #{res.passed? ? 'passed' : 'failed'} (#{res.summary.examples} examples, #{res.summary.failures} failures)"
+        when :warning
+          warn "Warning: #{event.data[:message]}"
         end
       end
 

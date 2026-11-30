@@ -41,7 +41,7 @@ module Rubifix
       repo:,
       changelog:,
       provider: "ollama",
-      model: "llama3",
+      model: LLMClient::DEFAULT_MODEL,
       base_url: nil,
       dry_run: false,
       allow_dirty: false,
@@ -89,6 +89,24 @@ module Rubifix
       @patch_generator ||= PatchGenerator.new(llm_client: resolved_llm_client)
 
       if rules.empty?
+        if parse_result.unsupported.any?
+          return finish_with_report(
+            status: "NEEDS REVIEW",
+            parse_result: parse_result,
+            scan_data: empty_scan_data
+          )
+        end
+
+        if parse_result.warnings.empty? && non_empty_changelog?
+          warning = "Non-empty changelog yielded zero rules and zero unsupported changes; verify changelog manually."
+          parse_result = ChangelogParser::ParseResult.new(
+            rules: parse_result.rules,
+            warnings: [warning],
+            unsupported: parse_result.unsupported
+          )
+          emit(:warning, message: warning)
+        end
+
         return finish_with_report(
           status: "NO CHANGES NEEDED",
           parse_result: parse_result,
@@ -167,6 +185,10 @@ module Rubifix
       result = parser.parse(@changelog)
       emit(:changelog_parsed, rules: result.rules, warnings: result.warnings, unsupported: result.unsupported)
       result
+    end
+
+    def non_empty_changelog?
+      @changelog && File.file?(@changelog) && !File.read(@changelog).strip.empty?
     end
 
     def empty_scan_data
@@ -344,9 +366,15 @@ module Rubifix
 
           case analysis.status
           when :pre_existing_only
+            attempts[-1] = append_attempt_note(attempts.last, "pre-existing baseline failures only; retries skipped")
+            final_status = "FAILED"
+            break
+          when :non_revisable
+            attempts[-1] = append_attempt_note(attempts.last, "failure is not revisable (deterministic rename edits only); retries skipped")
             final_status = "FAILED"
             break
           when :unrelated
+            attempts[-1] = append_attempt_note(attempts.last, "failure unrelated to edited lines; marked needs review")
             final_status = "NEEDS REVIEW"
             break
           else
@@ -360,11 +388,23 @@ module Rubifix
         parse_result: parse_result,
         scan_data: scan_data,
         applied_edits: final_status == "SUCCESS" ? current_edits : [],
-        branch: final_branch,
-        diff: final_diff,
+        branch: final_status == "SUCCESS" ? final_branch : nil,
+        diff: final_status == "SUCCESS" ? final_diff : "",
         baseline_result: baseline_result,
         test_result: final_test_result,
         attempts: attempts
+      )
+    end
+
+    def append_attempt_note(attempt, note)
+      combined_error = [attempt.error, note].compact.reject(&:empty?).join(" — ")
+      Attempt.new(
+        number: attempt.number,
+        what_changed: attempt.what_changed,
+        status: attempt.status,
+        applied: attempt.applied,
+        test_result: attempt.test_result,
+        error: combined_error
       )
     end
 

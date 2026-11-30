@@ -6,7 +6,7 @@ an isolated git worktree, runs RSpec, retries failed patches up to 3 times,
 and writes migration.patch + MIGRATION_REPORT.md.
 
 ## Stack
-Ruby 3.2+, parser + rubocop-ast, Thor, RSpec, ruby_llm (Ollama default
+Ruby 3.2+, parser, Thor, RSpec, ruby_llm (Ollama default
 provider), diff-lcs only if needed. No other gems without asking me.
 - Web UI: Sinatra serves a JSON API only (lib/rubifix/web/), React + Vite
   frontend lives in web/ (plain JavaScript). Dev: Vite proxies /api to

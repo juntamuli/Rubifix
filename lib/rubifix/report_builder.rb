@@ -70,7 +70,7 @@ module Rubifix
       File.write(report_path, markdown)
 
       patch_path = nil
-      unless status == "BASELINE FAILED"
+      unless %w[BASELINE\ FAILED FAILED].include?(status)
         patch_path = File.join(target_dir, "migration.patch")
         File.write(patch_path, diff.to_s)
       end

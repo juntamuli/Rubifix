@@ -12,11 +12,12 @@ module Rubifix
 
     DEFAULT_OLLAMA_BASE = "http://localhost:11434"
     DEFAULT_LMSTUDIO_BASE = "http://localhost:1234/v1"
+    DEFAULT_MODEL = "qwen2.5-coder:7b"
     SUPPORTED_PROVIDERS = %w[ollama lmstudio].freeze
 
     attr_reader :provider, :model, :base_url
 
-    def initialize(provider: "ollama", model: "llama3", base_url: nil)
+    def initialize(provider: "ollama", model: DEFAULT_MODEL, base_url: nil)
       @provider = provider.to_s.downcase
       @model = model.to_s
       unless SUPPORTED_PROVIDERS.include?(@provider)
