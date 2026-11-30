@@ -1,0 +1,31 @@
+# Bundler & Ruby
+/.bundle/
+/vendor/bundle/
+*.gem
+.ruby-lsp/
+
+# Rubifix generated outputs
+/rubifix-output/
+MIGRATION_REPORT.md
+migration.patch
+
+# Node & Vite build artifacts
+node_modules/
+web/node_modules/
+web/dist/
+*.local
+
+# Logs, coverage & temp files
+*.log
+/tmp/
+/coverage/
+
+# Environment & OS / Editor files
+.env
+.env.*
+!.env.example
+.DS_Store
+.vscode/
+.idea/
+*.swp
+*.swo
