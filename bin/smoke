@@ -1,0 +1,56 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "fileutils"
+require "open3"
+require "tmpdir"
+
+root_dir = File.expand_path("..", __dir__)
+demo_repo_src = File.join(root_dir, "demo_repo")
+changelog_path = File.join(root_dir, "examples/changelog.md")
+rubifix_bin = File.join(root_dir, "bin/rubifix")
+
+provider = ENV.fetch("RUBIFIX_PROVIDER", "ollama")
+model = ENV.fetch("RUBIFIX_MODEL", "llama3")
+base_url = ENV["RUBIFIX_BASE_URL"]
+
+exit_code = 1
+
+Dir.mktmpdir("rubifix-smoke-") do |tmpdir|
+  repo_copy = File.join(tmpdir, "demo_repo")
+  output_dir = File.join(tmpdir, "output")
+  FileUtils.cp_r(demo_repo_src, repo_copy)
+
+  cmd = [
+    "bundle", "exec", rubifix_bin,
+    "--repo", repo_copy,
+    "--changelog", changelog_path,
+    "--provider", provider,
+    "--model", model,
+    "--yes",
+    "--output-dir", output_dir
+  ]
+  cmd.push("--base-url", base_url) if base_url && !base_url.empty?
+
+  puts "Running: #{cmd.join(' ')}"
+  Open3.popen2e(*cmd, chdir: root_dir) do |stdin, out_and_err, wait_thr|
+    stdin.close
+    out_and_err.each_line { |line| puts line }
+    exit_code = wait_thr.value.exitstatus
+  end
+
+  report_path = File.join(output_dir, "MIGRATION_REPORT.md")
+  patch_path = File.join(output_dir, "migration.patch")
+
+  if File.exist?(report_path)
+    puts "\n=== MIGRATION_REPORT.md ==="
+    puts File.read(report_path)
+  end
+
+  if File.exist?(patch_path)
+    puts "\n=== migration.patch ==="
+    puts File.read(patch_path)
+  end
+end
+
+exit(exit_code)

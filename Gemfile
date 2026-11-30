@@ -3,6 +3,7 @@
 source "https://rubygems.org"
 
 gem "parser"
+gem "ruby_llm"
 gem "thor"
 
 group :test do

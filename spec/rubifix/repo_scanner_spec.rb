@@ -1,10 +1,24 @@
 # frozen_string_literal: true
 
 require "spec_helper"
-require "tmpdir"
 require "fileutils"
+require "open3"
+require "tmpdir"
 
 RSpec.describe Rubifix::RepoScanner do
+  def init_git_repo(dir)
+    [
+      ["git", "init"],
+      ["git", "config", "user.name", "Rubifix Test"],
+      ["git", "config", "user.email", "test@example.com"],
+      ["git", "add", "."],
+      ["git", "commit", "-m", "Initial commit"]
+    ].each do |cmd|
+      _out, err, status = Open3.capture3(*cmd, chdir: dir)
+      raise "#{cmd.join(' ')} failed: #{err}" unless status.success?
+    end
+  end
+
   describe "#scan on demo_repo" do
     let(:demo_repo_path) { File.expand_path("../../demo_repo", __dir__) }
     let(:app_file) { File.join(demo_repo_path, "lib/app.rb") }
@@ -72,6 +86,7 @@ RSpec.describe Rubifix::RepoScanner do
           fetch("https://example.com")
         RUBY
         File.write(File.join(tmpdir, "vendor/bundle/dep.rb"), 'HTTP.fetch("ignored")')
+        init_git_repo(tmpdir)
         File.write(File.join(tmpdir, ".git/hooks/hook.rb"), 'HTTP.fetch("ignored")')
 
         scanner = described_class.new(tmpdir)
@@ -142,11 +157,164 @@ RSpec.describe Rubifix::RepoScanner do
             client.fetch("c")
           end
         RUBY
+        init_git_repo(tmpdir)
 
         findings = described_class.new(tmpdir).scan(rule)
 
         expect(findings.map(&:confidence)).to eq(%i[medium low low])
         expect(findings.map(&:status)).to eq(%i[applicable needs_review needs_review])
+      end
+    end
+
+    it "handles safe-navigation (&.) calls with the same confidence rules" do
+      Dir.mktmpdir do |tmpdir|
+        File.write(File.join(tmpdir, "safe_nav.rb"), <<~RUBY)
+          def direct_safe(url)
+            HTTP&.fetch(url)
+          end
+
+          def alias_safe(url)
+            client = HTTP
+            client&.fetch(url)
+          end
+
+          def param_safe(http, url)
+            http&.fetch(url)
+          end
+        RUBY
+        init_git_repo(tmpdir)
+
+        findings = described_class.new(tmpdir).scan(rule)
+
+        expect(findings.size).to eq(3)
+        expect(findings.map { |f| f.receiver.source }).to eq(%w[HTTP client http])
+        expect(findings.map(&:confidence)).to eq(%i[high medium low])
+        expect(findings.map(&:status)).to eq(%i[applicable applicable needs_review])
+      end
+    end
+
+    it "requires :medium assignments to be single, straight-line, and preceding the call" do
+      Dir.mktmpdir do |tmpdir|
+        File.write(File.join(tmpdir, "confidence_cases.rb"), <<~RUBY)
+          def conditional_reassignment(cond)
+            client = HTTP
+            client = OtherClient if cond
+            client.fetch("a")
+          end
+
+          def reassigned_before_call
+            client = HTTP
+            client = OtherClient
+            client.fetch("b")
+          end
+
+          def assigned_inside_block_used_outside
+            1.times { client = HTTP }
+            client.fetch("c")
+          end
+
+          def reassigned_after_call
+            client = HTTP
+            client.fetch("d")
+            client = OtherClient
+          end
+
+          def parameter_named_client(client)
+            client.fetch("e")
+          end
+
+          def conditional_only(cond)
+            if cond
+              client = HTTP
+              client.fetch("f")
+            end
+          end
+
+          def conditional_second_same_const(cond)
+            client = HTTP
+            client = HTTP if cond
+            client.fetch("g")
+          end
+        RUBY
+        init_git_repo(tmpdir)
+
+        findings = described_class.new(tmpdir).scan(rule)
+
+        expect(findings.size).to eq(7)
+        expect(findings.map(&:confidence)).to eq(%i[low low low medium low low low])
+        expect(findings.map(&:status)).to eq(
+          %i[needs_review needs_review needs_review applicable needs_review needs_review needs_review]
+        )
+      end
+    end
+  end
+
+  describe "git repo validation, git ls-files, and syntax error resilience" do
+    let(:rule) do
+      Rubifix::MigrationRule.new(
+        type: :rename,
+        old_receiver: "HTTP",
+        old_method: "fetch",
+        new_method: "request"
+      )
+    end
+
+    it "rejects a non-git directory with a clear error" do
+      Dir.mktmpdir do |tmpdir|
+        expect do
+          described_class.new(tmpdir).scan(rule)
+        end.to raise_error(Rubifix::RepoScanner::Error, /not a git repository/i)
+      end
+    end
+
+    it "rejects a subdirectory path that is not the git repository root" do
+      Dir.mktmpdir do |tmpdir|
+        FileUtils.mkdir_p(File.join(tmpdir, "lib"))
+        File.write(File.join(tmpdir, "lib/a.rb"), 'HTTP.fetch("a")')
+        init_git_repo(tmpdir)
+
+        expect do
+          described_class.new(File.join(tmpdir, "lib")).scan(rule)
+        end.to raise_error(Rubifix::RepoScanner::Error, /root|toplevel|subdirectory/i)
+      end
+    end
+
+    it "refuses a dirty working tree unless allow_dirty is true and skips untracked files" do
+      Dir.mktmpdir do |tmpdir|
+        File.write(File.join(tmpdir, "tracked.rb"), 'HTTP.fetch("tracked")')
+        init_git_repo(tmpdir)
+
+        File.write(File.join(tmpdir, "untracked.rb"), 'HTTP.fetch("untracked")')
+
+        expect do
+          described_class.new(tmpdir).scan(rule)
+        end.to raise_error(Rubifix::RepoScanner::Error, /dirty/i)
+
+        findings = nil
+        scanner = described_class.new(tmpdir, allow_dirty: true)
+        expect do
+          findings = scanner.scan(rule)
+        end.to output(/dirty/i).to_stderr
+
+        expect(scanner.scanned_files).to eq([File.join(tmpdir, "tracked.rb")])
+        expect(findings.size).to eq(1)
+      end
+    end
+
+    it "records files with Parser::SyntaxError in skipped_files and excludes them from scanned_files" do
+      Dir.mktmpdir do |tmpdir|
+        File.write(File.join(tmpdir, "valid.rb"), 'HTTP.fetch("ok")')
+        File.write(File.join(tmpdir, "broken.rb"), "def broken(\n  HTTP.fetch('bad')\n")
+        init_git_repo(tmpdir)
+
+        scanner = described_class.new(tmpdir)
+        findings = scanner.scan(rule)
+
+        expect(findings.size).to eq(1)
+        expect(scanner.scanned_files).to eq([File.join(tmpdir, "valid.rb")])
+        expect(scanner.skipped_files.size).to eq(1)
+        expect(scanner.skipped_files.first.file).to eq(File.join(tmpdir, "broken.rb"))
+        expect(scanner.skipped_files.first.reason).not_to be_empty
       end
     end
   end

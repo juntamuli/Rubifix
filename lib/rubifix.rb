@@ -1,11 +1,6 @@
 # frozen_string_literal: true
 
 require "parser"
-require_relative "rubifix/cli"
-require_relative "rubifix/repo_scanner"
-require_relative "rubifix/patch_generator"
-require_relative "rubifix/patch_applier"
-require_relative "rubifix/test_runner"
 
 module Rubifix
   VERSION = "0.1.0"
@@ -21,6 +16,7 @@ module Rubifix
 
   def self.build_parser
     parser = parser_class.new
+    parser.diagnostics.all_errors_are_fatal = true
     parser.diagnostics.ignore_warnings = true
     parser
   end
@@ -35,3 +31,14 @@ module Rubifix
   end
   private_class_method :parser_class
 end
+
+require_relative "rubifix/cli"
+require_relative "rubifix/llm_client"
+require_relative "rubifix/changelog_parser"
+require_relative "rubifix/repo_scanner"
+require_relative "rubifix/patch_generator"
+require_relative "rubifix/patch_applier"
+require_relative "rubifix/test_runner"
+require_relative "rubifix/failure_analyzer"
+require_relative "rubifix/report_builder"
+require_relative "rubifix/pipeline"

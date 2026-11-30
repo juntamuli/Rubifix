@@ -152,4 +152,17 @@ RSpec.describe Rubifix::TestRunner do
     expect(truncated_result.raw_output).to include("HEAD_MARKER")
     expect(truncated_result.raw_output).to include("TAIL_MARKER")
   end
+
+  it "treats a spec load error as failed" do
+    File.write(File.join(@repo_copy, "spec/load_error_spec.rb"), <<~RUBY)
+      # frozen_string_literal: true
+
+      require "nonexistent_rubifix_missing_file"
+    RUBY
+
+    result = runner.run(@repo_copy)
+
+    expect(result.passed?).to be(false)
+    expect(result.summary.errors_outside_examples).to be >= 1
+  end
 end

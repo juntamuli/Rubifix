@@ -208,7 +208,8 @@ module Rubifix
         {
           id: example["id"],
           description: example["full_description"] || example["description"],
-          message: example.dig("exception", "message")
+          message: example.dig("exception", "message"),
+          backtrace: example.dig("exception", "backtrace") || []
         }
       end
     end

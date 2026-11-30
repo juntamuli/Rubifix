@@ -1,0 +1,19 @@
+diff --git a/lib/app.rb b/lib/app.rb
+index 7b2b865..3631dda 100644
+--- a/lib/app.rb
++++ b/lib/app.rb
+@@ -5,12 +5,12 @@ require_relative "http"
+ # Sample application exercising different `fetch` call shapes.
+ class App
+   def fetch_direct(url)
+-    HTTP.fetch(url)
++    HTTP.request(url)
+   end
+ 
+   def fetch_via_alias(url)
+     client = HTTP
+-    client.fetch(url)
++    client.request(url)
+   end
+ 
+   def read_config
