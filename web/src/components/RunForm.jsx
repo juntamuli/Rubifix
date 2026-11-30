@@ -6,7 +6,9 @@ export default function RunForm({
   onChange,
   onSubmit,
   submitting,
-  disabled
+  disabled,
+  recentRuns = [],
+  onSelectRun
 }) {
   const [step, setStep] = useState(1);
 
@@ -50,79 +52,69 @@ export default function RunForm({
   };
 
   return (
-    <form className="minimal-wizard-card" onSubmit={handleFormSubmit}>
-      <div className="wizard-steps-indicator" aria-label="Setup steps">
-        {[
-          { num: 1, label: "Repository" },
-          { num: 2, label: "Changelog" },
-          { num: 3, label: "Confirm & Run" }
-        ].map((item) => {
-          const active = step === item.num;
-          const done = step > item.num;
-          const reachable =
-            item.num === 1 ||
-            (item.num === 2 && hasRepo) ||
-            (item.num === 3 && hasRepo && hasChangelog);
-          return (
-            <button
-              key={item.num}
-              type="button"
-              className={`wizard-step-pill ${active ? "wizard-step-active" : ""} ${
-                done ? "wizard-step-done" : ""
-              }`}
-              disabled={!reachable}
-              onClick={() => reachable && setStep(item.num)}
-            >
-              <span className="tabular-nums">0{item.num}</span>
-              <span>{item.label}</span>
-            </button>
-          );
-        })}
-      </div>
-
+    <form className="pill-wizard-wrap" onSubmit={handleFormSubmit}>
       <AnimatePresence mode="wait">
         {step === 1 && (
           <motion.div
             key="step-1"
-            className="wizard-pane"
-            initial={{ opacity: 0, y: 10 }}
+            initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
           >
-            <label htmlFor="repo-input" className="wizard-prompt">
-              Paste a local repo path or https:// git URL
-            </label>
-            <div className="wizard-inline-bar">
+            <div className="hero-pill-bar">
+              <span className="pill-search-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="11" cy="11" r="7" />
+                  <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                </svg>
+              </span>
               <input
                 id="repo-input"
-                className="ice-input wizard-main-input"
+                className="pill-bar-input"
                 type="text"
                 value={form.repo}
                 onChange={(e) => onChange("repo", e.target.value)}
                 onKeyDown={(e) => handleStepKeyDown(e, 2, hasRepo)}
-                placeholder="/path/to/ruby-repo or https://github.com/org/repo.git"
+                placeholder="Paste local repo path or https:// git URL..."
+                aria-label="Repository local path or https git URL"
                 autoComplete="off"
-                autoFocus
               />
               <motion.button
                 type="button"
-                className="btn-night-cta"
+                className="btn-pill-cta"
                 disabled={!hasRepo}
                 onClick={() => setStep(2)}
-                whileHover={hasRepo ? { y: -2 } : undefined}
+                whileHover={hasRepo ? { y: -1 } : undefined}
                 whileTap={hasRepo ? { scale: 0.97 } : undefined}
               >
                 Next &rarr;
               </motion.button>
             </div>
+
+            {recentRuns.length > 0 && (
+              <div className="quick-runs-row">
+                <span className="quick-runs-label">Recent runs:</span>
+                {recentRuns.slice(0, 4).map((run) => (
+                  <button
+                    key={run.id}
+                    type="button"
+                    className="quick-run-chip tabular-nums"
+                    onClick={() => onSelectRun?.(run.id)}
+                    title={`${run.repo} (${run.status})`}
+                  >
+                    {run.id.slice(0, 8)}
+                  </button>
+                ))}
+              </div>
+            )}
           </motion.div>
         )}
 
         {step === 2 && (
           <motion.div
             key="step-2"
-            className="wizard-pane"
+            className="floating-step-card"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
@@ -131,13 +123,13 @@ export default function RunForm({
             <div className="wizard-context-chip">
               <span className="repo-ellipsis">{form.repo.trim()}</span>
               <button type="button" className="btn-link" onClick={() => setStep(1)}>
-                Edit
+                Change repo
               </button>
             </div>
 
             <div className="label-row">
               <label htmlFor="changelog-input" className="wizard-prompt">
-                Paste changelog or upload file
+                Paste changelog or upload a file
               </label>
               <label className="upload-pill">
                 Upload .md / .txt
@@ -153,7 +145,7 @@ export default function RunForm({
             <textarea
               id="changelog-input"
               className="ice-input"
-              rows={5}
+              rows={4}
               value={form.changelogText}
               onChange={(e) => onChange("changelogText", e.target.value)}
               placeholder="- HTTP.fetch(url) renamed to HTTP.request(url)"
@@ -185,7 +177,7 @@ export default function RunForm({
         {step === 3 && (
           <motion.div
             key="step-3"
-            className="wizard-pane"
+            className="floating-step-card"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
@@ -250,7 +242,7 @@ export default function RunForm({
                 whileHover={canLaunch ? { y: -2 } : undefined}
                 whileTap={canLaunch ? { scale: 0.97 } : undefined}
               >
-                {submitting ? "Starting Run..." : "Run Migration"}
+                {submitting ? "Starting Run..." : "Run Migration →"}
               </motion.button>
             </div>
           </motion.div>

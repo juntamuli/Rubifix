@@ -249,26 +249,26 @@ export default function App() {
           runDisabled={isActiveStatus(activeRun?.status)}
           error={error || activeRunError}
           onDismissError={() => setError(null)}
+          recentRuns={recentRuns}
+          onSelectRun={handleSelectRecent}
         />
 
+        <PipelineTrack activePhase={activeRun?.phase} />
+
         {hasRunActivity && (
-          <>
-            <PipelineTrack activePhase={activeRun?.phase} />
-
-            <WorkbenchSection
-              activeRun={activeRun}
-              recentRuns={recentRuns}
-              events={events}
-              reportText={reportText}
-              onSelectRun={handleSelectRecent}
-              onConfirmRules={handleConfirmRules}
-              onCancelRun={handleCancelRun}
-              busyAction={busyAction}
-            />
-
-            <CloudStatement />
-          </>
+          <WorkbenchSection
+            activeRun={activeRun}
+            recentRuns={recentRuns}
+            events={events}
+            reportText={reportText}
+            onSelectRun={handleSelectRecent}
+            onConfirmRules={handleConfirmRules}
+            onCancelRun={handleCancelRun}
+            busyAction={busyAction}
+          />
         )}
+
+        <CloudStatement />
 
         <NightFooter onJumpForm={() => scrollToId("hero")} />
       </div>

@@ -1471,48 +1471,225 @@ textarea.ice-input {
   color: rgba(153, 238, 255, 0.8);
 }
 
-/* Minimal Hero & Step-by-Step Wizard */
-.hero-minimal {
+/* Photo-Matched Sky Hero & Minimal Pill Bar */
+.hero-photo-sky {
+  position: relative;
   min-height: 78vh;
   display: flex;
   flex-direction: column;
-  padding: 24px 0 64px;
+  justify-content: space-between;
+  padding: 54px 0 28px;
+  overflow: hidden;
 }
 
-.hero-minimal-container {
+.hero-scalloped-clouds {
+  position: absolute;
+  top: 0;
+  left: 0;
   width: 100%;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
+  height: 112px;
+  pointer-events: none;
+  z-index: 1;
 }
 
-.hero-minimal-center {
-  max-width: 720px;
+.puffy-cloud {
+  position: absolute;
+  pointer-events: none;
+  z-index: 1;
+  filter: drop-shadow(0 12px 24px rgba(4, 71, 84, 0.08));
+}
+
+.puffy-cloud-right {
+  width: 185px;
+  top: 108px;
+  right: 7%;
+}
+
+.puffy-cloud-left {
+  width: 130px;
+  top: 255px;
+  left: -46px;
+}
+
+@media (max-width: 760px) {
+  .puffy-cloud-right,
+  .puffy-cloud-left {
+    opacity: 0.45;
+  }
+}
+
+.hero-corner-dock {
+  position: absolute;
+  top: 18px;
+  right: 24px;
+  z-index: 40;
+}
+
+.hero-photo-container {
   width: 100%;
+  max-width: 980px;
   margin: auto;
-  padding: 36px 0 12px;
-  text-align: center;
+  padding: 58px 24px 20px;
 }
 
-.hero-minimal-title {
+.hero-wordmark-row {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  flex-wrap: wrap;
+  margin-bottom: 34px;
+}
+
+.hero-photo-title {
   margin: 0;
   color: var(--ink-black);
-  font-size: clamp(4.2rem, 11vw, 7.6rem);
-  letter-spacing: -0.04em;
-  line-height: 0.86;
+  font-size: clamp(4.6rem, 11.5vw, 8.6rem);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 0.84;
 }
 
-.hero-minimal-subtitle {
-  margin: 14px auto 28px;
-  max-width: 480px;
-  color: var(--teal-ink);
-  font-size: 1rem;
+.speech-callout {
+  position: relative;
+  max-width: 310px;
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 16px 20px;
+  transform: rotate(-1.5deg);
+  box-shadow: 0 18px 36px -14px rgba(4, 71, 84, 0.22);
+}
+
+.speech-callout p {
+  margin: 0;
+  color: var(--ink-black);
+  font-size: 0.84rem;
   font-weight: 500;
-  line-height: 1.5;
+  line-height: 1.45;
 }
 
-.hero-minimal .hero-action-dock {
-  text-align: left;
+.speech-tail-left {
+  position: absolute;
+  left: -8px;
+  top: 24px;
+  width: 0;
+  height: 0;
+  border-top: 7px solid transparent;
+  border-bottom: 7px solid transparent;
+  border-right: 10px solid #ffffff;
+}
+
+.hero-pill-dock {
+  max-width: 660px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pill-wizard-wrap {
+  width: 100%;
+}
+
+.hero-pill-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid #ffffff;
+  border-radius: 18px;
+  padding: 7px 7px 7px 16px;
+  box-shadow: 0 18px 40px -14px rgba(4, 71, 84, 0.22);
+}
+
+.pill-search-icon {
+  color: rgba(4, 71, 84, 0.55);
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.pill-bar-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: var(--ink-black);
+  font-family: "Inter", sans-serif;
+  font-size: 0.94rem;
+  padding: 8px 4px;
+}
+
+.pill-bar-input::placeholder {
+  color: rgba(4, 71, 84, 0.55);
+}
+
+.pill-bar-input:focus {
+  outline: none;
+}
+
+.btn-pill-cta {
+  flex-shrink: 0;
+  background: var(--night-abyss);
+  color: #ffffff;
+  border: none;
+  border-radius: 13px;
+  padding: 11px 18px;
+  font-family: "Inter", sans-serif;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.18s ease;
+}
+
+.btn-pill-cta:hover:not(:disabled) {
+  background: var(--teal-ink);
+}
+
+.btn-pill-cta:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.quick-runs-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.quick-runs-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--teal-ink);
+}
+
+.quick-run-chip {
+  border: none;
+  border-radius: 8px;
+  padding: 4px 10px;
+  background: rgba(255, 255, 255, 0.65);
+  color: var(--night-abyss);
+  font-family: "Inter", sans-serif;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.quick-run-chip:hover {
+  background: #ffffff;
+}
+
+.floating-step-card {
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(12px);
+  border: 1px solid #ffffff;
+  border-radius: 22px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 22px 46px -16px rgba(4, 71, 84, 0.24);
 }
 
 /* Corner Health + Hidden LLM Settings Popover */
