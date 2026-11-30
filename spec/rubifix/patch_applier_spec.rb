@@ -1,0 +1,102 @@
+# frozen_string_literal: true
+
+require "fileutils"
+require "open3"
+require "tmpdir"
+require "spec_helper"
+
+RSpec.describe Rubifix::PatchApplier do
+  let(:demo_repo_source) { File.expand_path("../../demo_repo", __dir__) }
+  let(:rule) do
+    Rubifix::MigrationRule.new(
+      type: :rename,
+      old_receiver: "HTTP",
+      old_method: "fetch",
+      new_method: "request"
+    )
+  end
+
+  around do |example|
+    Dir.mktmpdir("rubifix-spec-repo-") do |tmpdir|
+      @repo_copy = File.join(tmpdir, "demo_repo")
+      FileUtils.cp_r(demo_repo_source, @repo_copy)
+      example.run
+    end
+  end
+
+  def git(*args)
+    stdout, stderr, status = Open3.capture3("git", *args, chdir: @repo_copy)
+    raise "git #{args.join(' ')} failed: #{stderr}" unless status.success?
+
+    stdout
+  end
+
+  it "applies edits in an isolated worktree, produces a git diff, keeps the branch, and leaves original untouched" do
+    original_app_content = File.read(File.join(@repo_copy, "lib/app.rb"))
+    original_branch = git("rev-parse", "--abbrev-ref", "HEAD").strip
+
+    findings = Rubifix::RepoScanner.new(@repo_copy).scan(rule)
+    edits = Rubifix::PatchGenerator.new.generate(rule, findings)
+
+    observed_worktree_path = nil
+    worktree_test_result = nil
+
+    result = described_class.new(@repo_copy).apply(edits) do |worktree_path, _diff, branch|
+      observed_worktree_path = worktree_path
+      expect(branch).to match(/\Arubifix\/migration-\d+\z/)
+      expect(Dir.exist?(worktree_path)).to be(true)
+
+      patched_app = File.read(File.join(worktree_path, "lib/app.rb"))
+      expect(patched_app).to include("HTTP.request(url)")
+      expect(patched_app).to include("client.request(url)")
+      expect(patched_app).to include("hash.fetch(:key)")
+      expect(patched_app).to include("http.fetch(url)")
+
+      # Original repo must still be untouched even while worktree is active
+      expect(File.read(File.join(@repo_copy, "lib/app.rb"))).to eq(original_app_content)
+
+      worktree_test_result = Rubifix::TestRunner.new.run(worktree_path)
+    end
+
+    expect(result.branch).to match(/\Arubifix\/migration-\d+\z/)
+    expect(result.applied_files).to eq(["lib/app.rb"])
+    expect(result.diff).to include("-    HTTP.fetch(url)")
+    expect(result.diff).to include("+    HTTP.request(url)")
+    expect(result.diff).to include("-    client.fetch(url)")
+    expect(result.diff).to include("+    client.request(url)")
+    expect(result.diff).not_to include("hash.fetch")
+    expect(result.diff).not_to include("http.fetch")
+
+    expect(worktree_test_result.passed?).to be(true)
+    expect(worktree_test_result.summary.examples).to eq(4)
+    expect(worktree_test_result.summary.failures).to eq(0)
+
+    # Worktree directory removed, branch preserved, original repo untouched
+    expect(Dir.exist?(observed_worktree_path)).to be(false)
+    expect(git("worktree", "list").lines.size).to eq(1)
+    expect(git("branch", "--list", result.branch).strip).to eq(result.branch)
+    expect(git("rev-parse", "--abbrev-ref", "HEAD").strip).to eq(original_branch)
+    expect(git("status", "--porcelain")).to eq("")
+    expect(File.read(File.join(@repo_copy, "lib/app.rb"))).to eq(original_app_content)
+  end
+
+  it "cleans up the temporary worktree even when the yielded block raises" do
+    findings = Rubifix::RepoScanner.new(@repo_copy).scan(rule)
+    edits = Rubifix::PatchGenerator.new.generate(rule, findings)
+    captured_worktree = nil
+    captured_branch = nil
+
+    expect do
+      described_class.new(@repo_copy).apply(edits) do |worktree_path, _diff, branch|
+        captured_worktree = worktree_path
+        captured_branch = branch
+        raise "boom"
+      end
+    end.to raise_error(RuntimeError, "boom")
+
+    expect(Dir.exist?(captured_worktree)).to be(false)
+    expect(git("worktree", "list").lines.size).to eq(1)
+    expect(git("branch", "--list", captured_branch).strip).to eq(captured_branch)
+    expect(git("status", "--porcelain")).to eq("")
+  end
+end

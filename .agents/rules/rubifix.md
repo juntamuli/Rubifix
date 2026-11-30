@@ -8,6 +8,12 @@ and writes migration.patch + MIGRATION_REPORT.md.
 ## Stack
 Ruby 3.2+, parser + rubocop-ast, Thor, RSpec, ruby_llm (Ollama default
 provider), diff-lcs only if needed. No other gems without asking me.
+- Web UI: Sinatra serves a JSON API only (lib/rubifix/web/), React + Vite
+  frontend lives in web/ (plain JavaScript). Dev: Vite proxies /api to
+  Sinatra. Prod: Sinatra serves web/dist. Bind to 127.0.0.1 only.
+- Frontend: function components with hooks, no Redux, no Next.js, no UI kit,
+  no TypeScript. Keep components small. Allowed libs: react, react-router-dom,
+  react-diff-viewer-continued. Ask before adding anything else.
 
 ## Structure
 bin/rubifix, lib/rubifix.rb, lib/rubifix/{cli,changelog_parser,repo_scanner,
