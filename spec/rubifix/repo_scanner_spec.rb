@@ -20,7 +20,14 @@ RSpec.describe Rubifix::RepoScanner do
   end
 
   describe "#scan on demo_repo" do
-    let(:demo_repo_path) { File.expand_path("../../demo_repo", __dir__) }
+    around do |example|
+      Dir.mktmpdir("rubifix-scanner-demo-") do |tmpdir|
+        @demo_repo_copy = create_fresh_demo_repo(File.join(tmpdir, "demo_repo"))
+        example.run
+      end
+    end
+
+    let(:demo_repo_path) { @demo_repo_copy }
     let(:app_file) { File.join(demo_repo_path, "lib/app.rb") }
     let(:scanner) { described_class.new(demo_repo_path) }
     let(:findings) { scanner.scan(:fetch) }
@@ -109,7 +116,14 @@ RSpec.describe Rubifix::RepoScanner do
   end
 
   describe "#scan with MigrationRule confidence matching" do
-    let(:demo_repo_path) { File.expand_path("../../demo_repo", __dir__) }
+    around do |example|
+      Dir.mktmpdir("rubifix-scanner-conf-") do |tmpdir|
+        @demo_repo_copy = create_fresh_demo_repo(File.join(tmpdir, "demo_repo"))
+        example.run
+      end
+    end
+
+    let(:demo_repo_path) { @demo_repo_copy }
     let(:app_file) { File.join(demo_repo_path, "lib/app.rb") }
     let(:rule) do
       Rubifix::MigrationRule.new(

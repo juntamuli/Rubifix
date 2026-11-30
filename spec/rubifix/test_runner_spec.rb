@@ -14,7 +14,7 @@ RSpec.describe Rubifix::TestRunner do
   around do |example|
     Dir.mktmpdir("rubifix-test-runner-") do |tmpdir|
       @repo_copy = File.join(tmpdir, "demo_repo")
-      FileUtils.cp_r(demo_repo_source, @repo_copy)
+      create_fresh_demo_repo(@repo_copy)
       example.run
     end
   end

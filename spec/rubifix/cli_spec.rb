@@ -30,7 +30,7 @@ RSpec.describe Rubifix::CLI do
         repo: "/tmp/demo",
         changelog: "CHANGELOG.md",
         provider: "ollama",
-        model: "llama3",
+        model: "qwen2.5-coder:7b",
         dry_run: false,
         allow_dirty: false,
         output_dir: nil
@@ -95,7 +95,7 @@ RSpec.describe Rubifix::CLI do
       expect(err).to match(/not a git repository/i)
 
       dirty_repo = File.join(tmpdir, "dirty-repo")
-      FileUtils.cp_r(File.join(root_dir, "demo_repo"), dirty_repo)
+      create_fresh_demo_repo(dirty_repo)
       File.write(File.join(dirty_repo, "dirty.rb"), "puts 1\n")
       _out, err, status = Open3.capture3(
         "bundle", "exec", bin_path,
@@ -137,7 +137,7 @@ RSpec.describe Rubifix::CLI do
     Dir.mktmpdir("rubifix-cli-confirm-") do |tmpdir|
       repo_copy = File.join(tmpdir, "demo_repo")
       out_dir = File.join(tmpdir, "out")
-      FileUtils.cp_r(File.expand_path("../../demo_repo", __dir__), repo_copy)
+      create_fresh_demo_repo(repo_copy)
       changelog_path = File.expand_path("../../examples/changelog.md", __dir__)
 
       fake_json = '[{"type":"rename","old_receiver":"HTTP","old_method":"fetch","new_method":"request","replacement_note":null}]'
@@ -178,7 +178,7 @@ RSpec.describe Rubifix::CLI do
   it "exits nonzero with a clear error when LLM output is malformed 3 times" do
     Dir.mktmpdir("rubifix-cli-malformed-") do |tmpdir|
       repo_copy = File.join(tmpdir, "demo_repo")
-      FileUtils.cp_r(File.expand_path("../../demo_repo", __dir__), repo_copy)
+      create_fresh_demo_repo(repo_copy)
       changelog_path = File.expand_path("../../examples/changelog.md", __dir__)
 
       bad_client = instance_double(Rubifix::LLMClient)

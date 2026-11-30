@@ -8,7 +8,14 @@ require "spec_helper"
 RSpec.describe Rubifix::PatchGenerator do
   subject(:generator) { described_class.new }
 
-  let(:demo_repo_path) { File.expand_path("../../demo_repo", __dir__) }
+  around do |example|
+    Dir.mktmpdir("rubifix-patchgen-demo-") do |tmpdir|
+      @demo_repo_copy = create_fresh_demo_repo(File.join(tmpdir, "demo_repo"))
+      example.run
+    end
+  end
+
+  let(:demo_repo_path) { @demo_repo_copy }
   let(:app_file) { File.join(demo_repo_path, "lib/app.rb") }
   let(:rename_rule) do
     Rubifix::MigrationRule.new(

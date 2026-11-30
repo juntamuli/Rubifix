@@ -23,7 +23,7 @@ RSpec.describe Rubifix::Pipeline do
       @tmpdir = tmpdir
       @repo_copy = File.join(tmpdir, "demo_repo")
       @output_dir = File.join(tmpdir, "output")
-      FileUtils.cp_r(demo_repo_source, @repo_copy)
+      create_fresh_demo_repo(@repo_copy)
       example.run
     end
   end
