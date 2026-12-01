@@ -1,6 +1,13 @@
 import React, { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 
+const SAMPLE_CHANGELOG = `# HTTP 3.0.0
+
+## Breaking changes
+
+- \`HTTP.fetch(url)\` has been renamed to \`HTTP.request(url)\`.
+- \`HTTP.get_json(url)\` has been removed. Use \`HTTP.request(url, format: :json)\` instead.`;
+
 export default function RunForm({
   form,
   onChange,
@@ -27,6 +34,14 @@ export default function RunForm({
     if (!file) return;
     const text = await file.text();
     onChange("changelogText", text);
+  };
+
+  const handleLoadSample = () => {
+    onChange("repo", "./demo_repo");
+    if (!form.changelogText.trim()) {
+      onChange("changelogText", SAMPLE_CHANGELOG);
+    }
+    setStep(2);
   };
 
   const handleStepKeyDown = (event, nextStep, valid) => {
@@ -92,22 +107,32 @@ export default function RunForm({
               </motion.button>
             </div>
 
-            {recentRuns.length > 0 && (
-              <div className="quick-runs-row">
-                <span className="quick-runs-label">Active runs:</span>
-                {recentRuns.slice(0, 4).map((run) => (
-                  <button
-                    key={run.id}
-                    type="button"
-                    className="quick-run-chip tabular-nums"
-                    onClick={() => onSelectRun?.(run.id)}
-                    title={`${run.repo} (${run.status})`}
-                  >
-                    {run.id.slice(0, 8)}
-                  </button>
-                ))}
-              </div>
-            )}
+            <div className="quick-runs-row">
+              <button
+                type="button"
+                className="quick-run-chip quick-run-demo"
+                onClick={handleLoadSample}
+              >
+                Try ./demo_repo sample →
+              </button>
+
+              {recentRuns.length > 0 && (
+                <>
+                  <span className="quick-runs-label">Recent:</span>
+                  {recentRuns.slice(0, 4).map((run) => (
+                    <button
+                      key={run.id}
+                      type="button"
+                      className="quick-run-chip tabular-nums"
+                      onClick={() => onSelectRun?.(run.id)}
+                      title={`${run.repo} (${run.status})`}
+                    >
+                      {run.id.slice(0, 8)}
+                    </button>
+                  ))}
+                </>
+              )}
+            </div>
           </motion.div>
         )}
 
@@ -120,6 +145,21 @@ export default function RunForm({
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
           >
+            <div className="wizard-steps-indicator" aria-label="Migration setup steps">
+              <button type="button" className="wizard-step-pill wizard-step-done" onClick={() => setStep(1)}>
+                1. Repo
+              </button>
+              <span className="wizard-step-pill wizard-step-active">2. Changelog</span>
+              <button
+                type="button"
+                className="wizard-step-pill"
+                disabled={!hasChangelog}
+                onClick={() => setStep(3)}
+              >
+                3. Launch
+              </button>
+            </div>
+
             <div className="wizard-context-chip">
               <span className="repo-ellipsis">{form.repo.trim()}</span>
               <button type="button" className="btn-link" onClick={() => setStep(1)}>
@@ -183,6 +223,16 @@ export default function RunForm({
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
           >
+            <div className="wizard-steps-indicator" aria-label="Migration setup steps">
+              <button type="button" className="wizard-step-pill wizard-step-done" onClick={() => setStep(1)}>
+                1. Repo
+              </button>
+              <button type="button" className="wizard-step-pill wizard-step-done" onClick={() => setStep(2)}>
+                2. Changelog
+              </button>
+              <span className="wizard-step-pill wizard-step-active">3. Launch</span>
+            </div>
+
             <div className="wizard-summary-box">
               <div>
                 <span className="summary-key">repo</span>

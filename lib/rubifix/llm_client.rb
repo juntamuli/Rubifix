@@ -3,8 +3,7 @@
 require "ruby_llm"
 
 module Rubifix
-  # Configures isolated RubyLLM contexts for local providers (Ollama / LM Studio)
-  # and exposes a simple #complete(prompt) -> String interface.
+  
   class LLMClient
     class Error < StandardError; end
     class ConnectionError < Error; end

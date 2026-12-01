@@ -131,6 +131,18 @@ export default function WorkbenchSection({
   const [filterText, setFilterText] = useState("");
   const [selectedRuleIds, setSelectedRuleIds] = useState([]);
   const [selectedItemIdx, setSelectedItemIdx] = useState(0);
+  const [copiedKey, setCopiedKey] = useState(null);
+
+  const handleCopyText = async (key, text) => {
+    if (!text || !navigator.clipboard?.writeText) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey(null), 1600);
+    } catch {
+      // Clipboard blocked
+    }
+  };
 
   const rules = activeRun?.rules || [];
   useEffect(() => {
@@ -218,7 +230,13 @@ export default function WorkbenchSection({
   return (
     <section id="workbench" className="workbench-section bg-sky-dots">
       <div className="section-inner">
-        <div className="workbench-heading-row">
+        <motion.div
+          className="workbench-heading-row"
+          initial={{ opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.25 }}
+          transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+        >
           <h2 className="font-display wb-display">
             migration
             <br />
@@ -240,29 +258,90 @@ export default function WorkbenchSection({
                 {busyAction ? "Cancelling..." : "Cancel Run"}
               </button>
             )}
-            <button type="button" className="queue-migration-btn" onClick={onJumpForm}>
+            <motion.button
+              type="button"
+              className="queue-migration-btn"
+              onClick={onJumpForm}
+              whileHover={{ y: -2 }}
+              whileTap={{ scale: 0.97 }}
+            >
               + Queue Migration
-            </button>
+            </motion.button>
           </div>
-        </div>
+        </motion.div>
 
         <div className="kpi-grid">
-          <article className="kpi-card">
+          <motion.button
+            type="button"
+            className="kpi-card kpi-card-btn"
+            onClick={() => {
+              setQueueFilter("all");
+              document.getElementById("queue")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            }}
+            initial={{ opacity: 0, y: 22 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.25 }}
+            transition={{ duration: 0.45, delay: 0, ease: [0.16, 1, 0.3, 1] }}
+            whileHover={{ y: -3 }}
+            whileTap={{ scale: 0.985 }}
+          >
             <span className="kpi-label">Active Migrations</span>
             <AnimatedCount value={activeCount || recentRuns.length} />
             <span className="kpi-sub">Session runs on this machine</span>
-          </article>
-          <article className="kpi-card kpi-card-good">
+          </motion.button>
+          <motion.button
+            type="button"
+            className={`kpi-card kpi-card-btn ${appliedEdits.length > 0 ? "kpi-card-good" : ""}`}
+            onClick={() => {
+              setActiveTab("edits");
+              setQueueFilter("patched");
+            }}
+            initial={{ opacity: 0, y: 22 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.25 }}
+            transition={{ duration: 0.45, delay: 0.06, ease: [0.16, 1, 0.3, 1] }}
+            whileHover={{ y: -3 }}
+            whileTap={{ scale: 0.985 }}
+          >
             <span className="kpi-label">Patched &amp; Verified</span>
             <AnimatedCount value={appliedEdits.length} />
             <span className="kpi-sub">Verified AST edits</span>
-          </article>
-          <article className="kpi-card">
+          </motion.button>
+          <motion.button
+            type="button"
+            className="kpi-card kpi-card-btn"
+            onClick={() => {
+              setActiveTab("review");
+              setQueueFilter("review");
+            }}
+            initial={{ opacity: 0, y: 22 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.25 }}
+            transition={{ duration: 0.45, delay: 0.12, ease: [0.16, 1, 0.3, 1] }}
+            whileHover={{ y: -3 }}
+            whileTap={{ scale: 0.985 }}
+          >
             <span className="kpi-label">Needs Review</span>
-            <strong className="kpi-value kpi-value-alert tabular-nums">{reviewItems.length}</strong>
+            <strong
+              className={`kpi-value tabular-nums ${
+                reviewItems.length > 0 ? "kpi-value-alert" : ""
+              }`}
+            >
+              {reviewItems.length}
+            </strong>
             <span className="kpi-sub">Manual call sites</span>
-          </article>
-          <article className="kpi-card">
+          </motion.button>
+          <motion.button
+            type="button"
+            className="kpi-card kpi-card-btn"
+            onClick={() => setActiveTab("report")}
+            initial={{ opacity: 0, y: 22 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.25 }}
+            transition={{ duration: 0.45, delay: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            whileHover={{ y: -3 }}
+            whileTap={{ scale: 0.985 }}
+          >
             <span className="kpi-label">Breakage Index</span>
             <span className="kpi-value tabular-nums">
               {breakage}
@@ -271,12 +350,24 @@ export default function WorkbenchSection({
             <span className="kpi-sub">
               {findingTotal > 0 ? `${summary.scanned_files ?? 0} files scanned` : "No findings yet"}
             </span>
-          </article>
+          </motion.button>
         </div>
 
         <div className="pattern-grid">
-          {PATTERNS.map((pattern) => (
-            <article key={pattern.title} className="pattern-card">
+          {PATTERNS.map((pattern, idx) => (
+            <motion.article
+              key={pattern.title}
+              className="pattern-card"
+              initial={{
+                opacity: 0,
+                x: idx === 0 ? -24 : idx === 2 ? 24 : 0,
+                y: 22
+              }}
+              whileInView={{ opacity: 1, x: 0, y: 0 }}
+              viewport={{ once: true, amount: 0.2 }}
+              transition={{ duration: 0.5, delay: idx * 0.08, ease: [0.16, 1, 0.3, 1] }}
+              whileHover={{ y: -4 }}
+            >
               <div className="pattern-top">
                 <span>{pattern.eyebrow}</span>
                 <span className="pattern-mark" aria-hidden="true" />
@@ -295,7 +386,7 @@ export default function WorkbenchSection({
               >
                 {pattern.action}
               </button>
-            </article>
+            </motion.article>
           ))}
         </div>
 
@@ -431,7 +522,13 @@ export default function WorkbenchSection({
           </div>
         )}
 
-        <div className="wb-filterbar">
+        <motion.div
+          className="wb-filterbar"
+          initial={{ opacity: 0, y: 18 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.2 }}
+          transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+        >
           <label className="wb-search">
             <span className="pill-search-icon" aria-hidden="true">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
@@ -471,10 +568,17 @@ export default function WorkbenchSection({
               );
             })}
           </div>
-        </div>
+        </motion.div>
 
         <div className="workbench-grid">
-            <div className="panel-card workbench-left" id="queue">
+            <motion.div
+              className="panel-card workbench-left"
+              id="queue"
+              initial={{ opacity: 0, x: -20, y: 16 }}
+              whileInView={{ opacity: 1, x: 0, y: 0 }}
+              viewport={{ once: true, amount: 0.12 }}
+              transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+            >
               <div className="queue-head">
                 <h3>Migration Queue ({filteredRuns.length})</h3>
                 <span>Select a job to inspect the AST diff</span>
@@ -583,9 +687,15 @@ export default function WorkbenchSection({
                   </ul>
                 </div>
               )}
-            </div>
+            </motion.div>
 
-            <div className="panel-card workbench-right">
+            <motion.div
+              className="panel-card workbench-right"
+              initial={{ opacity: 0, x: 20, y: 16 }}
+              whileInView={{ opacity: 1, x: 0, y: 0 }}
+              viewport={{ once: true, amount: 0.12 }}
+              transition={{ duration: 0.5, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+            >
               <div className="detail-head">
                 <div>
                   <p className="detail-kicker tabular-nums">
@@ -599,7 +709,35 @@ export default function WorkbenchSection({
                 </span>
               </div>
               <div className="detail-subhead">
-                <span>AST Codemod Preview</span>
+                <div className="tab-rail" role="tablist" aria-label="Inspector views">
+                  {[
+                    { id: "edits", label: `Edits (${appliedEdits.length})` },
+                    { id: "review", label: `Review (${reviewItems.length})` },
+                    { id: "report", label: "Report" },
+                    { id: "timeline", label: `Timeline (${events.length})` }
+                  ].map((tab) => {
+                    const isSelected = activeTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={isSelected}
+                        className={`tab-pill-btn ${isSelected ? "tab-pill-selected" : ""}`}
+                        onClick={() => setActiveTab(tab.id)}
+                      >
+                        {isSelected && (
+                          <motion.span
+                            layoutId="wbInspectorTabBg"
+                            className="tab-pill-bg"
+                            transition={{ type: "spring", stiffness: 360, damping: 32 }}
+                          />
+                        )}
+                        <span className="tab-pill-label">{tab.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
                 <span>
                   Status: {activeRun ? displayStatus(activeRun.status) : "Idle"}
                   {paths.patch_available && activeRun && (
@@ -624,11 +762,27 @@ export default function WorkbenchSection({
                 <div className="inspector-dark">
                   <div className="inspector-dark-head">
                     <span>− Legacy → + Rubifix target</span>
-                    <span className="tabular-nums">
-                      {selectedEdit
-                        ? `${selectedEdit.file}:${selectedEdit.line || "?"}`
-                        : "no edit selected"}
-                    </span>
+                    <div className="inspector-head-actions">
+                      <span className="tabular-nums">
+                        {selectedEdit
+                          ? `${selectedEdit.file}:${selectedEdit.line || "?"}`
+                          : "no edit selected"}
+                      </span>
+                      {selectedEdit && (
+                        <button
+                          type="button"
+                          className="inspector-copy-btn"
+                          onClick={() =>
+                            handleCopyText(
+                              "edit",
+                              `- ${selectedEdit.old_text}\n+ ${selectedEdit.new_text}`
+                            )
+                          }
+                        >
+                          {copiedKey === "edit" ? "Copied" : "Copy"}
+                        </button>
+                      )}
+                    </div>
                   </div>
                   {selectedEdit ? (
                     <div className="inspector-diff">
@@ -785,7 +939,7 @@ export default function WorkbenchSection({
                   )}
                 </div>
               )}
-            </div>
+            </motion.div>
           </div>
       </div>
     </section>

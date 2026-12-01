@@ -11,6 +11,19 @@ Rubifix is a local, changelog-driven code-migration tool for Ruby repositories (
 
 ---
 
+## Screenshots
+
+### Launch & Repository Input
+![Rubifix Hero Launch Screen](docs/screenshots/hero.jpg)
+
+### Agent Pipeline
+![Rubifix Horizontal Agent Pipeline](docs/screenshots/pipeline.jpg)
+
+### Migration Workbench
+![Rubifix Migration Workbench](docs/screenshots/workbench.jpg)
+
+---
+
 ## Requirements & Installation
 
 - **Ruby** 3.2+
@@ -86,11 +99,22 @@ Vite proxies `/api/*` requests to `http://127.0.0.1:4567`.
 6. **Inspect & Download**: Follow live SSE progress (`parse`, `confirm_rules`, `scan`, `baseline`, `apply`, `test`, `report`), review patched diffs and manual-review reasons, and download `MIGRATION_REPORT.md` and `migration.patch` (when available).
 
 ### Web Security & Isolation Controls
-- Binds strictly to `127.0.0.1` (no wildcard CORS headers).
-- Rejects requests with disallowed `Host` / `X-Forwarded-Host` (`403 forbidden_host`) or cross-site `Origin` (`403 forbidden_origin`) headers.
+- Binds strictly to `127.0.0.1` by default (no wildcard CORS headers).
+- Rejects requests with disallowed `Host` / `X-Forwarded-Host` (`403 forbidden_host`) or cross-site `Origin` (`403 forbidden_origin`) headers unless `RUBIFIX_ALLOWED_HOSTS` / `RENDER_EXTERNAL_HOSTNAME` is configured for a reverse proxy.
 - Requires `Content-Type: application/json` on all `POST` endpoints (`415 unsupported_media_type`).
 - Rejects path traversal (`..`), symlink escapes, non-`https://` git URLs, and missing `trust_repo_code: true`.
 - Enforces a single active run at a time (`409 run_in_progress`) and supports `POST /api/runs/:id/cancel`.
+
+---
+
+## Deploying on Render (Free Tier)
+
+This repo includes [Dockerfile](Dockerfile) and [render.yaml](render.yaml) configured for Render's free Docker Web Service plan:
+
+1. Push this repository to GitHub.
+2. In the [Render Dashboard](https://dashboard.render.com), click **New +** -> **Blueprint** (or **Web Service** -> **Docker**) and select your repo.
+3. Render automatically builds the Vite frontend (`web/dist`) and Ruby backend (`bin/rubifix-web`), binds to `0.0.0.0:$PORT`, and allows `RENDER_EXTERNAL_HOSTNAME`.
+4. To run actual migrations on Render, open the top-right **LLM Settings** (`ready` / `offline` pill) and point **Provider** + **Base URL** to a reachable Ollama or OpenAI-compatible LM Studio/LLM endpoint (since Render's free container has no local GPU/Ollama daemon). For custom domains, set `RUBIFIX_ALLOWED_HOSTS` in Render's Environment tab.
 
 ---
 

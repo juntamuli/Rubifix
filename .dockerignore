@@ -1,0 +1,13 @@
+.git
+.ruby-lsp
+.agents
+.agent
+.DS_Store
+*.log
+coverage
+tmp
+rubifix-output
+node_modules
+web/node_modules
+web/dist
+docs

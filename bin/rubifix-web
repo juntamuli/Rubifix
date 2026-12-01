@@ -3,13 +3,17 @@
 
 require "optparse"
 
-port = 4567
+port = Integer(ENV.fetch("PORT", "4567"), exception: false) || 4567
+bind_host = ENV.fetch("RUBIFIX_BIND", "127.0.0.1")
 api_only = false
 
 parser = OptionParser.new do |opts|
   opts.banner = "Usage: bin/rubifix-web [options]"
-  opts.on("--port PORT", Integer, "Port to bind on 127.0.0.1 (default: 4567)") do |value|
+  opts.on("--port PORT", Integer, "Port to bind (default: $PORT or 4567)") do |value|
     port = value
+  end
+  opts.on("--host HOST", String, "Host interface to bind (default: $RUBIFIX_BIND or 127.0.0.1)") do |value|
+    bind_host = value
   end
   opts.on("--api-only", "Start JSON API without requiring web/dist (for Vite dev proxy)") do
     api_only = true
@@ -28,6 +32,11 @@ if port <= 0 || port > 65_535
   exit(1)
 end
 
+if bind_host.to_s.strip.empty?
+  warn "Error: --host must not be empty"
+  exit(1)
+end
+
 root_dir = File.expand_path("..", __dir__)
 dist_dir = File.join(root_dir, "web", "dist")
 index_html = File.join(dist_dir, "index.html")
@@ -42,14 +51,20 @@ require "puma"
 require "puma/configuration"
 require "puma/launcher"
 
+allowed_hosts = [
+  ENV["RUBIFIX_ALLOWED_HOSTS"].to_s.split(","),
+  ENV["RENDER_EXTERNAL_HOSTNAME"].to_s
+].flatten.map { |entry| entry.strip.downcase }.reject(&:empty?).uniq
+
 Rubifix::Web::App.set :server_port, port
 Rubifix::Web::App.set :dist_dir, dist_dir
 Rubifix::Web::App.set :serve_static, !api_only
+Rubifix::Web::App.set :allowed_hosts, allowed_hosts
 Rubifix::Web::App.set :run_manager, Rubifix::Web::RunManager.new
 Rubifix::Web::App.set :health_checker, Rubifix::Web::HealthChecker.new
 
 puma_config = Puma::Configuration.new do |user_config|
-  user_config.bind "tcp://127.0.0.1:#{port}"
+  user_config.bind "tcp://#{bind_host}:#{port}"
   user_config.threads 1, 8
   user_config.app Rubifix::Web::App
 end

@@ -2,6 +2,7 @@
 
 require "json"
 require "sinatra/base"
+require "uri"
 
 module Rubifix
   module Web
@@ -17,6 +18,7 @@ module Rubifix
         set :protection, except: :host_authorization
         set :host_authorization, permitted_hosts: []
         set :server_port, DEFAULT_PORT
+        set :allowed_hosts, []
         set :dist_dir, File.expand_path("../../../web/dist", __dir__)
         set :serve_static, true
         set :run_manager, -> { RunManager.new }
@@ -178,17 +180,46 @@ module Rubifix
           val.respond_to?(:call) ? val.call : val
         end
 
+        def configured_allowed_hosts
+          Array(settings.allowed_hosts)
+            .map { |entry| entry.to_s.strip.downcase.sub(%r{\Ahttps?://}, "").split(":").first }
+            .compact
+            .reject(&:empty?)
+        end
+
+        def extract_hostname(host_value)
+          raw = host_value.to_s.strip.downcase
+          return "" if raw.empty?
+
+          raw.split(",").first.to_s.strip.split(":").first.to_s
+        end
+
         def validate_host_header!
           port = settings.server_port.to_i
           host = request.env["HTTP_HOST"].to_s.strip.downcase
           forwarded = request.env["HTTP_X_FORWARDED_HOST"].to_s.strip
-          allowed = ["127.0.0.1:#{port}", "localhost:#{port}"]
-          return if forwarded.empty? && allowed.include?(host)
+          extra_hosts = configured_allowed_hosts
+
+          if extra_hosts.empty?
+            allowed = ["127.0.0.1:#{port}", "localhost:#{port}"]
+            return if forwarded.empty? && allowed.include?(host)
+
+            halt_json(
+              403,
+              "forbidden_host",
+              "Rejected Host header #{host.inspect}; expected 127.0.0.1:#{port} or localhost:#{port}"
+            )
+          end
+
+          permitted = extra_hosts + %w[127.0.0.1 localhost]
+          host_name = extract_hostname(host)
+          forwarded_ok = forwarded.empty? || permitted.include?(extract_hostname(forwarded))
+          return if forwarded_ok && permitted.include?(host_name)
 
           halt_json(
             403,
             "forbidden_host",
-            "Rejected Host header #{host.inspect}; expected 127.0.0.1:#{port} or localhost:#{port}"
+            "Rejected Host header #{host.inspect}; not in allowed_hosts"
           )
         end
 
@@ -197,14 +228,32 @@ module Rubifix
           return if origin.nil? || origin.empty?
 
           port = settings.server_port.to_i
-          allowed = ["http://127.0.0.1:#{port}", "http://localhost:#{port}"]
-          return if allowed.include?(origin.strip.downcase)
+          extra_hosts = configured_allowed_hosts
+
+          if extra_hosts.empty?
+            allowed = ["http://127.0.0.1:#{port}", "http://localhost:#{port}"]
+            return if allowed.include?(origin.strip.downcase)
+
+            halt_json(
+              403,
+              "forbidden_origin",
+              "Rejected Origin header #{origin.inspect}; expected http://127.0.0.1:#{port} or http://localhost:#{port}"
+            )
+          end
+
+          uri = URI.parse(origin.strip)
+          permitted = extra_hosts + %w[127.0.0.1 localhost]
+          if %w[http https].include?(uri.scheme) && uri.host && permitted.include?(uri.host.downcase)
+            return
+          end
 
           halt_json(
             403,
             "forbidden_origin",
-            "Rejected Origin header #{origin.inspect}; expected http://127.0.0.1:#{port} or http://localhost:#{port}"
+            "Rejected Origin header #{origin.inspect}; not in allowed_hosts"
           )
+        rescue URI::InvalidURIError
+          halt_json(403, "forbidden_origin", "Rejected invalid Origin header #{origin.inspect}")
         end
 
         def validate_post_content_type!

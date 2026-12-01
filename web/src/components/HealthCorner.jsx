@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 
 export default function HealthCorner({
@@ -11,6 +11,29 @@ export default function HealthCorner({
   onFieldChange
 }) {
   const [open, setOpen] = useState(false);
+  const wrapRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+
+    const handlePointerDown = (event) => {
+      if (wrapRef.current && !wrapRef.current.contains(event.target)) {
+        setOpen(false);
+      }
+    };
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+      }
+    };
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open]);
 
   const ok = health?.provider_reachable && health?.model_installed;
   const warn = health?.provider_reachable && !health?.model_installed;
@@ -27,21 +50,23 @@ export default function HealthCorner({
           : "unreachable";
 
   return (
-    <div className="corner-settings-wrap">
-      <button
+    <div ref={wrapRef} className="corner-settings-wrap">
+      <motion.button
         type="button"
         className="corner-pill-btn"
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
         aria-label="Model and provider settings"
         data-testid="health-indicator"
+        whileHover={{ y: -1 }}
+        whileTap={{ scale: 0.97 }}
       >
         <span className={`dot dot-${tone}`} />
         <span className="corner-pill-text">{statusLabel}</span>
         <span className="corner-gear" aria-hidden="true">
           &#9881;
         </span>
-      </button>
+      </motion.button>
 
       <AnimatePresence>
         {open && (

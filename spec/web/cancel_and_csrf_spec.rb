@@ -145,6 +145,57 @@ RSpec.describe Rubifix::Web::App, "CSRF protection and cancellation" do
       json_post "/api/runs/#{run_id}/cancel", {}
       expect(last_response.status).to eq(200)
     end
+
+    it "allows configured allowed_hosts for reverse-proxied deployments while still blocking unknown hosts and origins" do
+      app.set :allowed_hosts, ["rubifix.onrender.com"]
+
+      get "/api/health", {}, {
+        "HTTP_HOST" => "rubifix.onrender.com",
+        "HTTP_X_FORWARDED_HOST" => "rubifix.onrender.com"
+      }
+      expect(last_response.status).to eq(200)
+
+      get "/api/health", {}, {
+        "HTTP_HOST" => "evil.example.com"
+      }
+      expect(last_response.status).to eq(403)
+      expect(json_body["error"]).to eq("forbidden_host")
+
+      post(
+        "/api/runs",
+        JSON.generate({ repo: @repo_copy, changelog_text: "HTTP.fetch renamed", trust_repo_code: true }),
+        {
+          "CONTENT_TYPE" => "application/json",
+          "HTTP_HOST" => "rubifix.onrender.com",
+          "HTTP_ORIGIN" => "https://evil.example.com"
+        }
+      )
+      expect(last_response.status).to eq(403)
+      expect(json_body["error"]).to eq("forbidden_origin")
+
+      post(
+        "/api/runs",
+        JSON.generate({ repo: @repo_copy, changelog_text: "HTTP.fetch renamed to HTTP.request", trust_repo_code: true }),
+        {
+          "CONTENT_TYPE" => "application/json",
+          "HTTP_HOST" => "rubifix.onrender.com",
+          "HTTP_ORIGIN" => "https://rubifix.onrender.com"
+        }
+      )
+      expect(last_response.status).to eq(201)
+      run_id = json_body["id"]
+
+      wait_until do
+        get "/api/runs/#{run_id}", {}, { "HTTP_HOST" => "rubifix.onrender.com" }
+        json_body["status"] == "AWAITING CONFIRMATION"
+      end
+      post "/api/runs/#{run_id}/cancel", "{}", {
+        "CONTENT_TYPE" => "application/json",
+        "HTTP_HOST" => "rubifix.onrender.com",
+        "HTTP_ORIGIN" => "https://rubifix.onrender.com"
+      }
+      expect(last_response.status).to eq(200)
+    end
   end
 
   describe "run cancellation and confirmation timeout" do

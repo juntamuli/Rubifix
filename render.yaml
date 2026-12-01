@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: rubifix
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: RUBIFIX_BIND
+        value: 0.0.0.0
+      - key: RUBIFIX_ALLOWED_HOSTS
+        sync: false
