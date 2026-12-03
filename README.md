@@ -235,3 +235,5 @@ cd web && npm run build
 > - Running `bundle exec rspec` inside the baseline or migration worktree executes the target repository's Ruby code (`Gemfile`, `spec_helper.rb`, application code, and tests) with your local environment, filesystem, and network permissions.
 > - `bin/rubifix-web` binds strictly to `127.0.0.1`, validates `Host` and `Origin` headers, rejects non-`application/json` `POST` requests, and emits no wildcard CORS headers. Do not expose it beyond localhost.
 > - Passing tests do not prove correctness; always review `migration.patch` and `MIGRATION_REPORT.md` before merging.
+>
+> - by JUN
